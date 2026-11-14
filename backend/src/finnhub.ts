@@ -50,6 +50,8 @@ export interface FinnhubQuote {
   d: number | null;
   /** Percent change from the previous close. */
   dp: number | null;
+  /** Unix time in seconds of the latest price. */
+  t: number;
 }
 
 export const getQuote = (symbol: string) => get<FinnhubQuote>('/quote', { symbol });
@@ -63,6 +65,34 @@ export interface FinnhubNewsItem {
   summary: string;
   source: string;
   url: string;
+  /** Header image URL; empty when the article has none. */
+  image: string;
+}
+
+/** GET /stock/metric?metric=all. Only the fields used for price context. Returns are in percent. */
+export interface FinnhubMetrics {
+  '5DayPriceReturnDaily'?: number;
+  monthToDatePriceReturnDaily?: number;
+  '13WeekPriceReturnDaily'?: number;
+  '52WeekPriceReturnDaily'?: number;
+  '52WeekHigh'?: number;
+  '52WeekLow'?: number;
+  beta?: number;
+}
+
+export async function getMetrics(symbol: string): Promise<FinnhubMetrics> {
+  const res = await get<{ metric?: FinnhubMetrics }>('/stock/metric', { symbol, metric: 'all' });
+  const m = res.metric ?? {};
+  // Keep only what we use, so the cache stays small.
+  return {
+    '5DayPriceReturnDaily': m['5DayPriceReturnDaily'],
+    monthToDatePriceReturnDaily: m.monthToDatePriceReturnDaily,
+    '13WeekPriceReturnDaily': m['13WeekPriceReturnDaily'],
+    '52WeekPriceReturnDaily': m['52WeekPriceReturnDaily'],
+    '52WeekHigh': m['52WeekHigh'],
+    '52WeekLow': m['52WeekLow'],
+    beta: m.beta,
+  };
 }
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);

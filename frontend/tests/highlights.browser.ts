@@ -2,6 +2,7 @@ import { createScanner, HIGHLIGHT_NAME } from '../entrypoints/content/scanner';
 import { createHoverController } from '../entrypoints/content/hover';
 import { hoverStore } from '../entrypoints/content/hoverStore';
 import { ENTRIES, TERM_DETAILS } from '../lib/dictionary';
+import { placeCard, type Placement } from '../entrypoints/content/placement';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 function assert(value: unknown, message: string) {
@@ -22,6 +23,35 @@ async function run() {
     assert(d && (d.formula || d.range || d.flow || d.compare), `Term ${id} has no diagram`);
   }
   passed.push('Term details reference existing terms; every term has a diagram');
+
+  {
+    const viewport = { width: 800, height: 600 };
+    const base = { viewport, preferredWidth: 440, expectedHeight: 520, gap: 8 };
+    const inside = (p: Placement, height: number) =>
+      p.left >= 8 && p.top >= 8 && p.left + p.width <= 792 && p.top + Math.min(height, p.maxHeight) <= 592;
+    const corners = [
+      { left: 790, top: 585, bottom: 598 },
+      { left: 0, top: 0, bottom: 14 },
+      { left: 790, top: 0, bottom: 14 },
+      { left: 0, top: 585, bottom: 598 },
+      { left: 400, top: 300, bottom: 320 },
+    ];
+    for (const anchor of corners) {
+      for (const height of [120, 500, 2000]) {
+        const p = placeCard({ ...base, anchor, height });
+        assert(inside(p, height), `Card left the viewport: ${JSON.stringify({ anchor, height, p })}`);
+      }
+    }
+    assert(placeCard({ ...base, anchor: { left: 20, top: 10, bottom: 30 }, height: 300 }).top === 38, 'Card did not open below the text');
+    assert(placeCard({ ...base, anchor: { left: 20, top: 10, bottom: 30 }, height: 5000 }).maxHeight === 584, 'Tall card is not capped');
+    assert(placeCard({ ...base, viewport: { width: 300, height: 600 }, anchor: corners[0], height: 100 }).width === 284, 'Card did not shrink');
+    // The side is chosen from the expected height, so growing content does not flip it.
+    const mid = corners[4];
+    const small = placeCard({ ...base, anchor: mid, height: 100 });
+    const grown = placeCard({ ...base, anchor: mid, height: 250 });
+    assert(small.top + 100 <= mid.top && grown.top + 250 <= mid.top, 'Card flipped sides while growing');
+  }
+  passed.push('Card placement always stays inside the viewport');
   document.body.innerHTML = `
     <p id="article" style="width:90px;overflow-wrap:anywhere;font:20px/2 monospace">Apple and Microsoft</p>
     <pre>Apple</pre><code>Apple</code><div contenteditable="true">Apple</div>
@@ -102,6 +132,26 @@ async function run() {
     assert(highlight.size === 1 && ranges()[0].toString() === 'Tesla', 'Edited text was not rematched');
     assert(!highlight.has(apple), 'Stale range retained');
     passed.push('Text edits dismiss the card and replace old ranges');
+
+    const live = document.createElement('p');
+    live.style.font = '20px/2 monospace';
+    live.textContent = 'Nvidia';
+    document.body.append(live);
+    await wait(650);
+    move(point(ranges().find((range) => range.toString() === 'Nvidia')!));
+    await wait(300);
+    assert(hoverStore.get()?.id === 'company:NVDA', 'Inserted text did not show a card');
+    move({ x: 500, y: 10 }, card);
+    live.firstChild!.textContent = 'Nvidia shares rose';
+    await wait(0);
+    live.remove();
+    window.dispatchEvent(new Event('scroll'));
+    await wait(300);
+    assert(hoverStore.get()?.id === 'company:NVDA', 'A page update closed the card under the pointer');
+    hover.scheduleHide();
+    await wait(230);
+    assert(!hoverStore.get(), 'Card stayed open after the pointer left it');
+    passed.push('Page updates keep a card open while the pointer is on it');
 
     const subtree = document.createElement('section');
     subtree.innerHTML = '<p>Apple</p><p>Microsoft</p>';

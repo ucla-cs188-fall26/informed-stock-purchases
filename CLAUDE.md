@@ -25,8 +25,25 @@ These rules apply from the MVP onward, so we will not need a large refactor late
 - Never ship API keys in the extension. All third-party API calls go through our backend.
 - Keep permissions minimal. The extension's `host_permissions` should only list our own backend, not third-party data sources.
 - Do not send page content to the backend. Send only the matched term or ticker.
-- Use only data sources whose terms allow our use. No scraping.
+- Use only data sources whose terms allow our use. No scraping of article text or other page content.
 - Hover cards show a disclaimer: "For informational purposes only. Not investment advice."
+
+## Link previews (demo scope)
+
+For the demo, the backend may read link-preview metadata from news article pages (`backend/src/linkPreview.ts`):
+
+- Only `<head>` metadata: `og:image`/`twitter:image`, `og:site_name`, and the site icon. Never article text, and never send page content to the AI.
+- Respect robots.txt for our user agent (`InformedStockPurchasesPreview`), identify honestly, read at most 256 KB per page, and cache results.
+- Do not copy or store images; the extension loads the publisher's URL with `no-referrer`. Skip hosts in `DENYLIST` whose terms forbid automated access.
+- No paywalled or login pages, and no bypassing bot protection.
+- Re-check the legal side (image copyright, publisher terms) before any public release.
+
+## AI insight rules
+
+- AI text never gives advice: no buy/sell/hold, "good time to buy", price predictions, cheap/expensive, or undervalued/overvalued. `containsAdvice()` in `backend/src/newsDigest.ts` rejects such text.
+- Estimates of how news relates to a past price move are allowed, but every one is labeled as an AI estimate in the UI.
+- When there is news, always give something useful: if nothing clearly explains the move, state the facts and a neutral way to look at them. Never show only "no news" or "no reason". If the AI fails, show the fact-only text from `fallbackInsight()`.
+- When there is no news at all, do not call the AI; a plain "no recent news" message is fine.
 
 ## Repository layout
 
@@ -38,12 +55,13 @@ npm workspaces monorepo:
   - `entrypoints/options/`: the settings page (React).
   - `lib/dictionary/`: investing terms (`terms.ts`) and the matching logic (`index.ts`). Company names and tickers live in `shared/src/companies.ts` so the backend can use them too.
 - `backend/`: Hono API server (`src/app.ts` defines the routes, `src/index.ts` runs it on Node). Keys go in `backend/.env` (see `.env.example`).
-  - `src/finnhub.ts`: company profile, quote, and news from Finnhub (free plan: 60 calls/minute, personal use only).
-  - `src/newsDigest.ts`: summarizes news with Claude Haiku 5.5 (thinking off, short output, capped input). Links always come from Finnhub, never from the model.
-  - `src/cache.ts`: cache per ticker (12 hours for news and profiles, 5 minutes for quotes), stored through `src/db.ts`.
+  - `src/finnhub.ts`: company profile, quote, price-return metrics, and news from Finnhub (free plan: 60 calls/minute, personal use only). Images reused across articles (site logos) are dropped.
+  - `src/newsDigest.ts`: Claude Haiku 5.5 (thinking off, short output, capped input) explains the price move from the news: a headline, a neutral perspective, and themes ranked by likely link to the move with tone and impact. Links always come from Finnhub, never from the model.
+  - `src/cache.ts`: cache per ticker (12 hours for news, profiles, and metrics; 5 minutes for quotes), stored through `src/db.ts`. Bump the news table name when `NewsDigest` changes shape.
   - `src/db.ts`: demo-only JSON file database at `backend/.data/db.json` (gitignored). Delete the file to clear the cache.
   - Company descriptions are hand-written in `src/data/companySummaries.ts`.
-- The backend is called only for the company the user hovers. Company data and the news summary both load when its card opens.
+- The backend is called only for the company the user hovers. Company data and the news analysis both load when its card opens.
+- The hover card is placed by `entrypoints/content/placement.ts` and always stays inside the viewport (tested).
 - Term cards: categories live in `lib/dictionary/terms.ts`; a diagram (formula, flow, comparison, or rough range) plus related terms for every term in `lib/dictionary/termDetails.ts`. Category icons are inline SVG (`entrypoints/content/Icon.tsx`); do not use emoji in the UI.
 - `shared/`: types for API responses and extension messages. Change these first when changing an API contract.
 

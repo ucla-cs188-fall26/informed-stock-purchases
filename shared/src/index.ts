@@ -29,39 +29,75 @@ export interface ApiError {
 /** A recent news article about a company. */
 export interface NewsArticle {
   title: string;
+  /** The provider's short summary (not scraped article text), possibly truncated. */
   summary: string | null;
   url: string;
   source: string;
   /** ISO 8601 timestamp. */
   publishedAt: string;
+  /** Header image from the publisher (og:image), if any. */
+  imageUrl?: string;
+  /** Publisher name from the article page (og:site_name), when it differs from or refines `source`. */
+  siteName?: string;
+  /** Publisher logo or favicon, shown when there is no header image. */
+  siteIconUrl?: string;
 }
 
-/** A group of related articles, summarized in a sentence or two. */
+/** How positive or negative a news theme is for the company. AI estimate. */
+export type Sentiment = 'very_negative' | 'negative' | 'neutral' | 'positive' | 'very_positive';
+/** How big a news theme could be for the business or for how investors see it. AI estimate. */
+export type Impact = 'low' | 'medium' | 'high';
+/** How likely a news theme is connected to the recent price move. AI estimate. */
+export type PriceLink = 'likely' | 'possible' | 'unlikely';
+
+/** A group of related articles, with AI estimates. Themes are sorted by priceLink, then impact. */
 export interface NewsTheme {
   title: string;
   summary: string;
-  /** The articles the summary is based on. Links always come from the provider, never from the AI. */
+  /** One neutral sentence on why investors may care. May be empty. */
+  whyItMatters: string;
+  sentiment: Sentiment;
+  impact: Impact;
+  priceLink: PriceLink;
+  /** Lawsuits, regulation, recalls, and similar. */
+  controversy: boolean;
+  /** The articles the theme is based on, newest first. Links always come from the provider, never from the AI. */
   sources: NewsArticle[];
 }
 
+/** Price facts the analysis was based on. Missing fields were unavailable. */
+export interface PriceContext {
+  price?: number;
+  changePercentToday?: number;
+  changePercent5Day?: number;
+  changePercentMonth?: number;
+}
+
 /**
- * - `controversies`: the themes are about controversies (lawsuits, regulation, recalls, and so on).
- * - `recent_news`: no controversies were found, so the themes summarize recent news.
- * - `none`: there is no recent news.
+ * A short read on what is behind the price move. Always present when there is news.
+ * Never contains advice or price predictions.
  */
-export type NewsDigestMode = 'controversies' | 'recent_news' | 'none';
+export interface MoveInsight {
+  /** One sentence for "Why it's moving". */
+  headline: string;
+  /** One or two sentences: a neutral way for a beginner to look at the situation. */
+  perspective: string;
+  /** False when the AI was unavailable and the text was built from the price facts. */
+  aiGenerated: boolean;
+}
 
 /** Response from GET /company/:ticker/news */
 export interface NewsDigest {
   ticker: string;
   name: string;
-  mode: NewsDigestMode;
-  /** Empty when the AI summary is unavailable; show `articles` instead. */
+  /** Null only when there is no recent news (the AI is not called then). */
+  insight: MoveInsight | null;
+  /** Empty when there is no news or the AI was unavailable; show `articles` instead. */
   themes: NewsTheme[];
   /** The articles given to the AI, newest first. */
   articles: NewsArticle[];
-  aiGenerated: boolean;
-  /** ISO 8601 timestamp. */
+  price: PriceContext;
+  /** ISO 8601 timestamp of the analysis. */
   generatedAt: string;
 }
 

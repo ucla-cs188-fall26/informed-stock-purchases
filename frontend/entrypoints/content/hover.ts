@@ -32,7 +32,7 @@ export function createHoverController(scanner: Scanner) {
   };
   // Keep a visible card open while the pointer rests on it; the card is fixed, so it stays under the pointer.
   const onScroll = () => {
-    if (!overCard || !shown) {
+    if (!overCard || !hoverStore.get()) {
       reset();
       return;
     }
@@ -70,7 +70,7 @@ export function createHoverController(scanner: Scanner) {
       frame = undefined;
       const hit = point && scanner.hitTest(point.x, point.y);
       if (!hit) {
-        if (current || shown) scheduleHide();
+        if (current || shown || hoverStore.get()) scheduleHide();
         return;
       }
       cancelHide();
@@ -111,7 +111,18 @@ export function createHoverController(scanner: Scanner) {
       scheduleHide();
     },
     invalidate(range: Range) {
-      if (current?.range === range || shown?.range === range) reset();
+      if (current?.range === range) {
+        clearTimeout(showTimer);
+        current = undefined;
+      }
+      if (shown?.range !== range) return;
+      if (overCard) {
+        // The page changed under a card the user is reading (re-render, live update). Keep the card;
+        // forget the removed text so it is never matched again. Leaving the card hides it as usual.
+        shown = undefined;
+        return;
+      }
+      reset();
     },
     dispose() {
       events.abort();

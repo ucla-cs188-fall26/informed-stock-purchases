@@ -41,6 +41,8 @@ export default defineContentScript({
     const ui = await createShadowRootUi(ctx, {
       name: 'isp-hover-card',
       position: 'overlay',
+      // Mount on <html>, not <body>, so sites that replace or re-render the body do not remove the card.
+      anchor: () => document.documentElement,
       zIndex: 2147483647,
       onMount(container) {
         const root = ReactDOM.createRoot(container);
