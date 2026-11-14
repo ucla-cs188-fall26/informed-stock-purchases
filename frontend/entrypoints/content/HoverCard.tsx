@@ -1,9 +1,7 @@
-
 import { useEffect, useState } from 'react';
-import type { LookupResult } from '@isp/shared';
+import type { ControversyArticle, LookupResult } from '@isp/shared';
 import { ENTRIES } from '@/lib/dictionary';
 import { lookupCompany, lookupControversies } from '@/lib/messaging';
-import type { ControversyArticle } from '@/lib/messaging';
 import { useHover } from './hoverStore';
 
 const CARD_WIDTH = 320;

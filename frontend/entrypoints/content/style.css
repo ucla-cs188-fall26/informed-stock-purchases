@@ -48,59 +48,38 @@ p { margin: 0 0 8px; }
   .error { color: #ff7b72; }
 }
 
-
 .company-tabs {
   display: flex;
   gap: 8px;
-  margin: 12px 0;
-  border-bottom: 1px solid #ddd;
+  margin: 8px 0;
+  border-bottom: 1px solid #f0e2b0;
 }
-
 .company-tabs button {
   background: transparent;
   border: none;
-  padding: 8px 4px;
+  border-bottom: 2px solid transparent;
+  padding: 6px 4px;
   cursor: pointer;
-  color: #777;
+  color: #57606a;
+  font: inherit;
   font-size: 13px;
 }
-
 .company-tabs button.active {
-  color: #2563eb;
+  color: #3d2e00;
   font-weight: 600;
-  border-bottom: 2px solid #2563eb;
+  border-bottom-color: #f5b301;
 }
-
-.controversies {
-  max-height: 220px;
-  overflow-y: auto;
-}
-
-.controversy-item {
-  padding: 10px 0;
-  border-bottom: 1px solid #eee;
-}
-
-.controversy-item:last-child {
-  border-bottom: none;
-}
-
-.controversy-title {
-  font-weight: 600;
-  font-size: 13px;
-}
-
-.controversy-title a {
-  color: #2563eb;
-  text-decoration: none;
-}
-
-.controversy-title a:hover {
-  text-decoration: underline;
-}
-
-.controversy-item p {
-  margin: 6px 0;
-  font-size: 12px;
-  line-height: 1.5;
+.controversies { max-height: 220px; overflow-y: auto; }
+.controversy-item { padding: 8px 0; border-bottom: 1px solid #f0e2b0; }
+.controversy-item:last-child { border-bottom: none; }
+.controversy-title { font-weight: 600; font-size: 13px; }
+.controversy-title a { color: #0969da; text-decoration: none; }
+.controversy-title a:hover { text-decoration: underline; }
+.controversy-item p { margin: 4px 0; font-size: 12px; line-height: 1.5; }
+@media (prefers-color-scheme: dark) {
+  .company-tabs { border-color: #4a4024; }
+  .company-tabs button { color: #b1a98f; }
+  .company-tabs button.active { color: #f0ead6; }
+  .controversy-item { border-color: #4a4024; }
+  .controversy-title a { color: #58a6ff; }
 }

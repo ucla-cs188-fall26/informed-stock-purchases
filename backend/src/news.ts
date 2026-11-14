@@ -1,15 +1,8 @@
+import type { ControversyArticle } from '@isp/shared';
 
-export type ControversyArticle = {
-  title: string;
-  description: string | null;
-  url: string;
-  source: string;
-  publishedAt: string;
-};
-
-// Hardcoded controversy data for the demo.
+// Hardcoded controversy data for the demo. Keyed by company name.
 const DEMO_CONTROVERSIES: Record<string, ControversyArticle[]> = {
-'Apple Inc.': [
+  'Apple Inc.': [
     {
       title: 'Apple Faces Antitrust Scrutiny',
       description: 'Regulators have raised concerns about competition and restrictions within Apple’s ecosystem.',
@@ -34,7 +27,7 @@ const DEMO_CONTROVERSIES: Record<string, ControversyArticle[]> = {
   ],
   'Microsoft Corporation': [
     {
-        title: 'Microsoft Faces Competition Scrutiny',
+      title: 'Microsoft Faces Competition Scrutiny',
       description: 'Regulators have examined Microsoft’s position in cloud computing and software markets.',
       url: '',
       source: 'Demo content',

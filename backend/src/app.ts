@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { COMPANIES, type ApiError, type CompanyInfo } from '@isp/shared';
+import { COMPANIES, type ApiError, type CompanyInfo, type ControversiesResponse } from '@isp/shared';
 import { COMPANY_SUMMARIES } from './data/companySummaries.js';
 import { getControversies } from './news.js';
 
@@ -19,7 +19,6 @@ app.get('/company/:ticker', (c) => {
   return c.json<CompanyInfo>({ ticker, name: company.name, summary, source: 'Placeholder (hand-written)' });
 });
 
-
 app.get('/company/:ticker/controversies', async (c) => {
   const ticker = c.req.param('ticker').toUpperCase();
   const company = COMPANIES.find((co) => co.ticker === ticker);
@@ -27,7 +26,7 @@ app.get('/company/:ticker/controversies', async (c) => {
 
   try {
     const articles = await getControversies(company.name);
-    return c.json({ ticker, name: company.name, articles });
+    return c.json<ControversiesResponse>({ ticker, name: company.name, articles });
   } catch (error) {
     console.error('Error fetching controversies:', error);
     return c.json<ApiError>({ error: 'Failed to retrieve controversy articles' }, 502);
