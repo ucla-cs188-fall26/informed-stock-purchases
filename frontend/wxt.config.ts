@@ -5,6 +5,7 @@ const BACKEND_URL = process.env.WXT_BACKEND_URL ?? 'http://localhost:8787';
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   manifest: {
+    minimum_chrome_version: '140',
     name: 'Informed Stock Purchases',
     description: 'Hover over investing terms and company names to see plain-language explanations.',
     permissions: ['storage'],

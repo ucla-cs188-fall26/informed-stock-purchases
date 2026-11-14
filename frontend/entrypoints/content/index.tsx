@@ -1,65 +1,42 @@
 import ReactDOM from 'react-dom/client';
 import { HoverCard } from './HoverCard';
-import { hoverStore } from './hoverStore';
-import { observe, scan, TERM_CLASS } from './scanner';
+import { createHoverController } from './hover';
+import { createScanner, HIGHLIGHT_NAME, type PointHighlightRegistry } from './scanner';
 import './style.css';
 
-const SHOW_DELAY_MS = 250;
-const HIDE_DELAY_MS = 200;
-
-// Styles for highlighted terms live in the page itself (outside the shadow root).
-// Temporary look: yellow underline plus a small star, so it is obvious the extension added it.
+// Highlight styles belong to the page; card styles remain inside its shadow root.
 function injectTermStyles() {
   const style = document.createElement('style');
   style.textContent = `
-    .${TERM_CLASS} {
-      text-decoration: underline solid #f5b301 2px !important;
-      text-underline-offset: 3px !important;
-      cursor: help !important;
-    }
-    .${TERM_CLASS}::after {
-      content: "\\2605";
-      color: #f5b301;
-      font-size: 0.65em;
-      vertical-align: super;
-      margin-left: 1px;
-      text-decoration: none;
-      display: inline-block;
+    ::highlight(${HIGHLIGHT_NAME}) {
+      background-color: rgba(245, 179, 1, 0.15);
+      text-decoration: underline solid #f5b301 2px;
     }
   `;
   document.head.append(style);
+  return style;
 }
 
 export default defineContentScript({
   matches: ['<all_urls>'],
   cssInjectionMode: 'ui',
   async main(ctx) {
-    injectTermStyles();
-    scan(document.body);
-    const stopObserving = observe((e) => console.warn('[ISP] scan failed', e));
-    ctx.onInvalidated(stopObserving);
+    if (typeof Highlight === 'undefined' ||
+        typeof (CSS.highlights as PointHighlightRegistry | undefined)?.highlightsFromPoint !== 'function') {
+      console.warn('[ISP] Custom highlight hit testing requires Chrome 140 or later.');
+      return;
+    }
 
-    let showTimer: number | undefined;
-    let hideTimer: number | undefined;
-    const cancelHide = () => clearTimeout(hideTimer);
-    const scheduleHide = () => {
-      clearTimeout(showTimer);
-      hideTimer = window.setTimeout(() => hoverStore.set(null), HIDE_DELAY_MS);
-    };
-
-    document.addEventListener('mouseover', (e) => {
-      const target = (e.target as Element).closest?.(`.${TERM_CLASS}`) as HTMLElement | null;
-      if (!target) return;
-      cancelHide();
-      clearTimeout(showTimer);
-      showTimer = window.setTimeout(() => {
-        hoverStore.set({ id: target.dataset.ispId!, rect: target.getBoundingClientRect() });
-      }, SHOW_DELAY_MS);
+    const style = injectTermStyles();
+    const scanner = createScanner((range) => hover.invalidate(range));
+    const hover = createHoverController(scanner);
+    ctx.onInvalidated(() => {
+      hover.dispose();
+      scanner.dispose();
+      style.remove();
     });
-    document.addEventListener('mouseout', (e) => {
-      if ((e.target as Element).closest?.(`.${TERM_CLASS}`)) scheduleHide();
-    });
-    window.addEventListener('scroll', () => hoverStore.set(null), { passive: true });
+    scanner.scan(document.body);
+    scanner.observe();
 
     const ui = await createShadowRootUi(ctx, {
       name: 'isp-hover-card',
@@ -67,13 +44,13 @@ export default defineContentScript({
       zIndex: 2147483647,
       onMount(container) {
         const root = ReactDOM.createRoot(container);
-        root.render(<HoverCard onPointerEnter={cancelHide} onPointerLeave={scheduleHide} />);
+        root.render(<HoverCard onPointerEnter={hover.cancelHide} onPointerLeave={hover.scheduleHide} />);
         return root;
       },
       onRemove(root) {
         root?.unmount();
       },
     });
-    ui.mount();
+    if (!ctx.isInvalid) ui.mount();
   },
 });

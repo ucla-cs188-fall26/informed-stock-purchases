@@ -13,6 +13,7 @@ Our users are interested in investing but find stock research convoluted. They w
 ## Project context
 
 - The team is US-based, and the target market is US investors and US-listed companies.
+- The extension targets Chrome 140 or later. Text highlighting uses the CSS Custom Highlight API and `highlightsFromPoint()` without replacing page text nodes.
 - Everything in this repository is written in English: code, comments, commit messages, docs, UI strings, and dictionary content.
 - We plan to publish to the Chrome Web Store eventually. The MVP is for local use, but design choices must not block a store release (see below).
 
@@ -44,3 +45,4 @@ npm workspaces monorepo:
 - `npm run dev:backend`, `npm run dev:frontend`: local development
 - `npm run typecheck`: run before committing
 - `npm run build`: production build of the extension
+- `npm test -w frontend`: headless Chrome regression tests for highlights and hover behavior; set `CHROME_PATH` if Chrome is not installed at the default location
