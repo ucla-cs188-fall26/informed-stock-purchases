@@ -65,10 +65,13 @@ async function run() {
     move({ x: 500, y: 10 }, card);
     await wait(230);
     assert(hoverStore.get(), 'Card closed while the pointer was inside its shadow root');
+    window.dispatchEvent(new Event('scroll'));
+    await wait(230);
+    assert(hoverStore.get(), 'Scrolling closed the card while the pointer was on it');
     hover.scheduleHide();
     await wait(230);
     assert(!hoverStore.get(), 'Card failed to hide after leaving');
-    passed.push('Show delay survives same-term movement; shadow card stays interactive; hide delay');
+    passed.push('Show delay survives same-term movement; shadow card stays interactive and survives scrolling; hide delay');
 
     move(point(apple));
     await wait(50);

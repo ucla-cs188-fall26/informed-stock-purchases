@@ -37,7 +37,12 @@ npm workspaces monorepo:
   - `entrypoints/background.ts`: the service worker. It is the only part of the extension that calls the backend, and it caches results in `chrome.storage.local`.
   - `entrypoints/options/`: the settings page (React).
   - `lib/dictionary/`: investing terms (`terms.ts`) and the matching logic (`index.ts`). Company names and tickers live in `shared/src/companies.ts` so the backend can use them too.
-- `backend/`: Hono API server (`src/app.ts` defines the routes, `src/index.ts` runs it on Node). It currently returns mock data.
+- `backend/`: Hono API server (`src/app.ts` defines the routes, `src/index.ts` runs it on Node). Keys go in `backend/.env` (see `.env.example`).
+  - `src/finnhub.ts`: company profile, quote, and news from Finnhub (free plan: 60 calls/minute, personal use only).
+  - `src/newsDigest.ts`: summarizes news with Claude Haiku 5.5 (thinking off, short output, capped input). Links always come from Finnhub, never from the model.
+  - `src/cache.ts`: in-memory cache (12 hours for news and profiles, 5 minutes for quotes). It resets when the server restarts.
+  - Company descriptions are still hand-written placeholders in `src/data/companySummaries.ts`.
+- The backend is called only for the company the user hovers. News and the AI summary load only when the Controversies tab is opened.
 - `shared/`: types for API responses and extension messages. Change these first when changing an API contract.
 
 ## Commands

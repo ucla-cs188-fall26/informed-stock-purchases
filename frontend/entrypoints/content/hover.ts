@@ -13,6 +13,7 @@ export function createHoverController(scanner: Scanner) {
   let hideTimer: number | undefined;
   let frame: number | undefined;
   let point: { x: number; y: number } | undefined;
+  let overCard = false;
 
   const cancelHide = () => {
     clearTimeout(hideTimer);
@@ -24,9 +25,20 @@ export function createHoverController(scanner: Scanner) {
     if (frame !== undefined) cancelAnimationFrame(frame);
     frame = undefined;
     point = undefined;
+    overCard = false;
     current = undefined;
     shown = undefined;
     hoverStore.set(null);
+  };
+  // Keep a visible card open while the pointer rests on it; the card is fixed, so it stays under the pointer.
+  const onScroll = () => {
+    if (!overCard || !shown) {
+      reset();
+      return;
+    }
+    clearTimeout(showTimer);
+    current = undefined;
+    cancelHide();
   };
   const scheduleHide = () => {
     clearTimeout(showTimer);
@@ -47,9 +59,11 @@ export function createHoverController(scanner: Scanner) {
       frame = undefined;
       clearTimeout(showTimer);
       current = undefined;
+      overCard = true;
       cancelHide();
       return;
     }
+    overCard = false;
     point = { x: event.clientX, y: event.clientY };
     if (frame !== undefined) return;
     frame = requestAnimationFrame(() => {
@@ -80,7 +94,7 @@ export function createHoverController(scanner: Scanner) {
   document.addEventListener('pointerout', (event) => {
     if (!event.relatedTarget) reset();
   }, options);
-  window.addEventListener('scroll', reset, { ...options, passive: true, capture: true });
+  window.addEventListener('scroll', onScroll, { ...options, passive: true, capture: true });
   window.addEventListener('resize', reset, options);
   window.addEventListener('blur', reset, options);
   document.addEventListener('visibilitychange', () => {
@@ -88,8 +102,14 @@ export function createHoverController(scanner: Scanner) {
   }, options);
 
   return {
-    cancelHide,
-    scheduleHide,
+    cancelHide() {
+      overCard = true;
+      cancelHide();
+    },
+    scheduleHide() {
+      overCard = false;
+      scheduleHide();
+    },
     invalidate(range: Range) {
       if (current?.range === range || shown?.range === range) reset();
     },
