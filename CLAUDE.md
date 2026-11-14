@@ -63,6 +63,7 @@ npm workspaces monorepo:
 - The backend is called only for the company the user hovers. Company data and the news analysis both load when its card opens.
 - The hover card is placed by `entrypoints/content/placement.ts` and always stays inside the viewport (tested).
 - Cards can be pinned (pin button, or dragging the header, which pins automatically). Up to 3 pinned cards live in `pinnedStore` (`hoverStore.ts`); they ignore hover, scroll, and page updates, and unpinning closes them. A pinned card keeps the React key it had as the hover card, so its tab and loaded data survive pinning.
+- Demo mode (`lib/settings.ts`, `lib/demo/`): the background worker answers from `lib/demo/demoData.json` instead of the backend, with short delays so loading states still show. It is the default in demo builds and can be toggled on the options page. Professors and reviewers use it because we never share API keys.
 - The company card's tabs are "Overview" and "Controversies" (names chosen by the team; do not rename without asking).
 - Term cards: categories live in `lib/dictionary/terms.ts`; a diagram (formula, flow, comparison, or rough range) plus related terms for every term in `lib/dictionary/termDetails.ts`. Category icons are inline SVG (`entrypoints/content/Icon.tsx`); do not use emoji in the UI.
 - `shared/`: types for API responses and extension messages. Change these first when changing an API contract.
@@ -72,4 +73,5 @@ npm workspaces monorepo:
 - `npm run dev:backend`, `npm run dev:frontend`: local development
 - `npm run typecheck`: run before committing
 - `npm run build`: production build of the extension
+- `npm run build:demo`: build with demo mode on by default (`frontend/.output/chrome-mv3-demo`); `npm run record:demo` re-records its data from the live APIs
 - `npm test -w frontend`: headless Chrome regression tests for highlights and hover behavior; set `CHROME_PATH` if Chrome is not installed at the default location

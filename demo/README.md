@@ -17,5 +17,9 @@ Serve the page over `http://localhost`. A `file://` page needs "Allow access to 
 
 - Edit the `HOLDINGS` block at the bottom of `portfolio.html` (price and previous close) so it matches how the stocks actually moved that day.
   The hover card shows real data, so a mismatch looks odd.
-- Hover every company once (and open its "Why it moved" tab) so the backend cache is warm.
+- Hover every company once (and open its "Controversies" tab) so the backend cache is warm.
   News is cached for 12 hours and quotes for 5 minutes, so hover once more right before recording.
+
+## Demo mode
+
+To show the page without API keys or a backend, build the demo version with `npm run build:demo` and load `frontend/.output/chrome-mv3-demo` instead. It uses data recorded with `npm run record:demo`. See the main README for step-by-step instructions.

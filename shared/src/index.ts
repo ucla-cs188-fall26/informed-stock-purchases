@@ -20,6 +20,8 @@ export interface CompanyInfo {
   marketCapUsd?: number;
   website?: string;
   quote?: Quote;
+  /** Set in demo mode: when this recorded data was captured (ISO 8601). */
+  demoRecordedAt?: string;
 }
 
 export interface ApiError {
@@ -99,6 +101,8 @@ export interface NewsDigest {
   price: PriceContext;
   /** ISO 8601 timestamp of the analysis. */
   generatedAt: string;
+  /** Set in demo mode: when this recorded data was captured (ISO 8601). */
+  demoRecordedAt?: string;
 }
 
 /** Messages sent from the content script to the background service worker. */

@@ -445,6 +445,7 @@ function OverviewTab({ result, news, onOpenNews }: {
       <div className="note">
         Description: {info.source}
         {info.quote || info.logoUrl ? ' · Market data: Finnhub' : ''}
+        {info.demoRecordedAt && ` · Demo data recorded ${formatDate(info.demoRecordedAt)}`}
       </div>
     </>
   );
@@ -558,6 +559,7 @@ function ControversiesView({ ticker, digest }: { ticker: string; digest: NewsDig
           Analyzed {formatDateTime(digest.generatedAt)}
           {price.changePercentToday !== undefined && `, when ${ticker} was ${formatSigned(price.changePercentToday)}% today`}
           {' · '}News via Finnhub
+          {digest.demoRecordedAt && ' · Demo recording'}
         </span>
       </div>
     </div>
