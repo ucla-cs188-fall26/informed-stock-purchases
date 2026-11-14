@@ -1,7 +1,9 @@
+
 import { useEffect, useState } from 'react';
 import type { LookupResult } from '@isp/shared';
 import { ENTRIES } from '@/lib/dictionary';
-import { lookupCompany } from '@/lib/messaging';
+import { lookupCompany, lookupControversies } from '@/lib/messaging';
+import type { ControversyArticle } from '@/lib/messaging';
 import { useHover } from './hoverStore';
 
 const CARD_WIDTH = 320;
@@ -48,28 +50,99 @@ export function HoverCard({ onPointerEnter, onPointerLeave }: Props) {
 
 function CompanyBody({ ticker, label }: { ticker: string; label: string }) {
   const [result, setResult] = useState<LookupResult | null>(null);
+  const [activeTab, setActiveTab] = useState<'background' | 'controversies'>('background');
+  const [articles, setArticles] = useState<ControversyArticle[]>([]);
+  const [articlesLoading, setArticlesLoading] = useState(false);
+  const [articlesError, setArticlesError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setResult(null);
+    setActiveTab('background');
+    setArticles([]);
+    setArticlesError(null);
+
     lookupCompany(ticker).then((r) => !cancelled && setResult(r));
+
     return () => {
       cancelled = true;
     };
   }, [ticker]);
+
+  useEffect(() => {
+    if (activeTab !== 'controversies') return;
+
+    let cancelled = false;
+    setArticlesLoading(true);
+    setArticlesError(null);
+
+    lookupControversies(ticker)
+      .then((response) => {
+        if (cancelled) return;
+        if (!response.ok) {
+          setArticlesError(response.error);
+          return;
+        }
+        setArticles(response.articles);
+      })
+      .catch((error) => {
+        if (!cancelled) setArticlesError(error instanceof Error ? error.message : 'Failed to load controversies');
+      })
+      .finally(() => {
+        if (!cancelled) setArticlesLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [ticker, activeTab]);
 
   return (
     <>
       <div className="title">
         {result?.ok ? result.data.name : label} <span className="ticker">{ticker}</span>
       </div>
-      {!result && <p className="muted">Loading…</p>}
-      {result && !result.ok && <p className="error">{result.error}</p>}
-      {result?.ok && (
+      <div className="company-tabs">
+        <button className={activeTab === 'background' ? 'active' : ''} onClick={() => setActiveTab('background')}>
+          Background
+        </button>
+        <button className={activeTab === 'controversies' ? 'active' : ''} onClick={() => setActiveTab('controversies')}>
+          Controversies
+        </button>
+      </div>
+      {activeTab === 'background' && (
         <>
-          <p>{result.data.summary}</p>
-          <div className="muted small">Source: {result.data.source}</div>
+          {!result && <p className="muted">Loading…</p>}
+          {result && !result.ok && <p className="error">{result.error}</p>}
+          {result?.ok && (
+            <>
+              <p>{result.data.summary}</p>
+              <div className="muted small">Source: {result.data.source}</div>
+            </>
+          )}
         </>
+      )}
+      {activeTab === 'controversies' && (
+        <div className="controversies">
+          {articlesLoading && <p className="muted">Loading controversies…</p>}
+          {articlesError && <p className="error">{articlesError}</p>}
+          {!articlesLoading && !articlesError && articles.length === 0 && (
+            <p className="muted">No controversy articles available.</p>
+          )}
+          {!articlesLoading && !articlesError && articles.map((article, index) => (
+            <div className="controversy-item" key={index}>
+              <div className="controversy-title">
+                {article.url ? (
+                  <a href={article.url} target="_blank" rel="noopener noreferrer">{article.title}</a>
+                ) : (
+                  article.title
+                )}
+              </div>
+              {article.description && <p>{article.description}</p>}
+              <div className="muted small">{article.source}</div>
+            </div>
+          ))}
+        </div>
       )}
     </>
   );
