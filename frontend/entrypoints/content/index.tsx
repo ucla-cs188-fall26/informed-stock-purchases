@@ -1,6 +1,7 @@
 import ReactDOM from 'react-dom/client';
 import { HoverCard } from './HoverCard';
 import { createHoverController } from './hover';
+import { pinnedStore } from './hoverStore';
 import { createScanner, HIGHLIGHT_NAME, type PointHighlightRegistry } from './scanner';
 import './style.css';
 
@@ -32,6 +33,7 @@ export default defineContentScript({
     const hover = createHoverController(scanner);
     ctx.onInvalidated(() => {
       hover.dispose();
+      pinnedStore.clear();
       scanner.dispose();
       style.remove();
     });
@@ -46,7 +48,9 @@ export default defineContentScript({
       zIndex: 2147483647,
       onMount(container) {
         const root = ReactDOM.createRoot(container);
-        root.render(<HoverCard onPointerEnter={hover.cancelHide} onPointerLeave={hover.scheduleHide} />);
+        root.render(
+          <HoverCard onPointerEnter={hover.cancelHide} onPointerLeave={hover.scheduleHide} onDetach={hover.detach} />,
+        );
         return root;
       },
       onRemove(root) {

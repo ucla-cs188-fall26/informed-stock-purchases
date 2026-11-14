@@ -53,8 +53,19 @@ export function createHoverController(scanner: Scanner) {
 
   document.addEventListener('pointermove', (event) => {
     if (event.pointerType === 'touch') return;
+    const path = event.composedPath();
+    // A pinned card is independent of hovering: being on it counts as being away from the hover card.
+    if (path.some((node) => node instanceof Element && node.getAttribute('data-isp-card') === 'pinned')) {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = undefined;
+      clearTimeout(showTimer);
+      current = undefined;
+      overCard = false;
+      if (shown || hoverStore.get()) scheduleHide();
+      return;
+    }
     // Shadow DOM retargets card events to its host. Keep the card interactive.
-    if (event.composedPath().some((node) => node instanceof Element && node.tagName === 'ISP-HOVER-CARD')) {
+    if (path.some((node) => node instanceof Element && node.tagName === 'ISP-HOVER-CARD')) {
       if (frame !== undefined) cancelAnimationFrame(frame);
       frame = undefined;
       clearTimeout(showTimer);
@@ -123,6 +134,15 @@ export function createHoverController(scanner: Scanner) {
         return;
       }
       reset();
+    },
+    /** The hover card became a pinned card: forget it without hiding anything. */
+    detach() {
+      clearTimeout(showTimer);
+      cancelHide();
+      current = undefined;
+      shown = undefined;
+      overCard = false;
+      hoverStore.set(null);
     },
     dispose() {
       events.abort();

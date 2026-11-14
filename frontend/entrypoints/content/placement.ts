@@ -43,4 +43,17 @@ export function placeCard({ anchor, height, viewport, preferredWidth, expectedHe
   };
 }
 
+/** Keeps a pinned card's position inside the viewport (after a drag or a window resize). */
+export function clampPosition(
+  pos: { left: number; top: number },
+  size: { width: number; height: number },
+  viewport: { width: number; height: number },
+  gap: number,
+) {
+  return {
+    left: clamp(pos.left, gap, viewport.width - size.width - gap),
+    top: clamp(pos.top, gap, viewport.height - Math.min(size.height, viewport.height - gap * 2) - gap),
+  };
+}
+
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), Math.max(min, max));

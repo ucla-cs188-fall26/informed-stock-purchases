@@ -1,8 +1,8 @@
 import { createScanner, HIGHLIGHT_NAME } from '../entrypoints/content/scanner';
 import { createHoverController } from '../entrypoints/content/hover';
-import { hoverStore } from '../entrypoints/content/hoverStore';
+import { hoverStore, MAX_PINNED, pinnedStore } from '../entrypoints/content/hoverStore';
 import { ENTRIES, TERM_DETAILS } from '../lib/dictionary';
-import { placeCard, type Placement } from '../entrypoints/content/placement';
+import { clampPosition, placeCard, type Placement } from '../entrypoints/content/placement';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 function assert(value: unknown, message: string) {
@@ -52,6 +52,21 @@ async function run() {
     assert(small.top + 100 <= mid.top && grown.top + 250 <= mid.top, 'Card flipped sides while growing');
   }
   passed.push('Card placement always stays inside the viewport');
+
+  {
+    pinnedStore.clear();
+    const rect = new DOMRect();
+    for (let key = 1; key <= MAX_PINNED + 1; key++) pinnedStore.pin({ key, id: 'eps', rect, left: 0, top: 0 });
+    assert(pinnedStore.get().map((c) => c.key).join() === '2,3,4', 'Pinned cards are not capped, or the oldest was not dropped');
+    pinnedStore.move(3, 50, 60);
+    assert(pinnedStore.get().find((c) => c.key === 3)?.left === 50, 'Moving a pinned card did not update it');
+    pinnedStore.unpin(2);
+    assert(pinnedStore.get().length === 2, 'Unpinning did not remove the card');
+    pinnedStore.clear();
+    const clamped = clampPosition({ left: 900, top: -50 }, { width: 440, height: 300 }, { width: 800, height: 600 }, 8);
+    assert(clamped.left === 352 && clamped.top === 8, 'A dragged card can leave the viewport');
+  }
+  passed.push('Pinned cards: capped at 3, movable, and kept inside the viewport');
   document.body.innerHTML = `
     <p id="article" style="width:90px;overflow-wrap:anywhere;font:20px/2 monospace">Apple and Microsoft</p>
     <pre>Apple</pre><code>Apple</code><div contenteditable="true">Apple</div>
@@ -152,6 +167,23 @@ async function run() {
     await wait(230);
     assert(!hoverStore.get(), 'Card stayed open after the pointer left it');
     passed.push('Page updates keep a card open while the pointer is on it');
+
+    const pinnedCard = document.createElement('div');
+    pinnedCard.setAttribute('data-isp-card', 'pinned');
+    shadow.append(pinnedCard);
+    move(point(ranges()[0]));
+    await wait(300);
+    assert(hoverStore.get()?.id === 'company:TSLA', 'Hover card did not open');
+    move({ x: 500, y: 10 }, pinnedCard);
+    await wait(230);
+    assert(!hoverStore.get(), 'The pointer on a pinned card kept the hover card open');
+    move(point(ranges()[0]));
+    await wait(300);
+    hover.detach();
+    assert(!hoverStore.get(), 'Detaching did not release the hover card');
+    window.dispatchEvent(new Event('scroll'));
+    pinnedCard.remove();
+    passed.push('A pinned card is independent of hover tracking');
 
     const subtree = document.createElement('section');
     subtree.innerHTML = '<p>Apple</p><p>Microsoft</p>';

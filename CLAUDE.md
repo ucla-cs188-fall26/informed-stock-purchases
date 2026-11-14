@@ -62,6 +62,8 @@ npm workspaces monorepo:
   - Company descriptions are hand-written in `src/data/companySummaries.ts`.
 - The backend is called only for the company the user hovers. Company data and the news analysis both load when its card opens.
 - The hover card is placed by `entrypoints/content/placement.ts` and always stays inside the viewport (tested).
+- Cards can be pinned (pin button, or dragging the header, which pins automatically). Up to 3 pinned cards live in `pinnedStore` (`hoverStore.ts`); they ignore hover, scroll, and page updates, and unpinning closes them. A pinned card keeps the React key it had as the hover card, so its tab and loaded data survive pinning.
+- The company card's tabs are "Overview" and "Controversies" (names chosen by the team; do not rename without asking).
 - Term cards: categories live in `lib/dictionary/terms.ts`; a diagram (formula, flow, comparison, or rough range) plus related terms for every term in `lib/dictionary/termDetails.ts`. Category icons are inline SVG (`entrypoints/content/Icon.tsx`); do not use emoji in the UI.
 - `shared/`: types for API responses and extension messages. Change these first when changing an API contract.
 

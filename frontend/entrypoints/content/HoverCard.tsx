@@ -15,59 +15,155 @@ import type {
 import { ENTRIES, TERM_CATEGORIES, TERM_DETAILS, type TermDetail } from '@/lib/dictionary';
 import { lookupCompany, lookupNews } from '@/lib/messaging';
 import { Icon } from './Icon';
-import { useHover } from './hoverStore';
-import { placeCard } from './placement';
+import { pinnedStore, useHover, usePinned, type HoverState } from './hoverStore';
+import { clampPosition, placeCard } from './placement';
 
 const CARD_WIDTH = 440;
 /** Used only to choose above or below; the real height is measured. */
 const CARD_HEIGHT_ESTIMATE = 520;
 const GAP = 8;
+/** Pointer travel before a press on the header counts as a drag. */
+const DRAG_THRESHOLD = 4;
 
 interface Props {
   onPointerEnter: () => void;
   onPointerLeave: () => void;
+  /** Called when the hover card becomes a pinned card, so hover tracking can forget it. */
+  onDetach: () => void;
 }
 
-export function HoverCard({ onPointerEnter, onPointerLeave }: Props) {
-  const hover = useHover();
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState(0);
+let nextKey = 0;
+const hoverKeys = new WeakMap<HoverState, number>();
+function keyFor(hover: HoverState) {
+  let key = hoverKeys.get(hover);
+  if (key === undefined) {
+    key = ++nextKey;
+    hoverKeys.set(hover, key);
+  }
+  return key;
+}
+
+function useViewport() {
   const [viewport, setViewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
-
-  // Re-place the card whenever its content resizes (loading, tabs) or the window resizes.
-  useLayoutEffect(() => {
-    const card = cardRef.current;
-    if (!card) {
-      setHeight(0);
-      return;
-    }
-    setHeight(card.offsetHeight);
-    const observer = new ResizeObserver(() => setHeight(card.offsetHeight));
-    observer.observe(card);
-    return () => observer.disconnect();
-  }, [hover?.id, hover?.rect]);
-
   useEffect(() => {
     const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+  return viewport;
+}
 
-  if (!hover) return null;
-  const entry = ENTRIES.get(hover.id);
+/** Renders the pinned cards and the hover card. Pinning keeps the same key, so a card keeps its state. */
+export function HoverCard({ onPointerEnter, onPointerLeave, onDetach }: Props) {
+  const hover = useHover();
+  const pinned = usePinned();
+  const viewport = useViewport();
+
+  const cards = pinned.map((p) => (
+    <Card key={p.key} cardKey={p.key} id={p.id} rect={p.rect} position={{ left: p.left, top: p.top }} viewport={viewport} />
+  ));
+  if (hover) {
+    const key = keyFor(hover);
+    if (!pinned.some((p) => p.key === key)) {
+      cards.push(
+        <Card
+          key={key}
+          cardKey={key}
+          id={hover.id}
+          rect={hover.rect}
+          viewport={viewport}
+          onPointerEnter={onPointerEnter}
+          onPointerLeave={onPointerLeave}
+          onDetach={onDetach}
+        />,
+      );
+    }
+  }
+  return <>{cards}</>;
+}
+
+interface CardProps {
+  cardKey: number;
+  id: string;
+  rect: DOMRect;
+  viewport: { width: number; height: number };
+  /** Set when pinned. */
+  position?: { left: number; top: number };
+  onPointerEnter?: () => void;
+  onPointerLeave?: () => void;
+  onDetach?: () => void;
+}
+
+function Card({ cardKey, id, rect, viewport, position, onPointerEnter, onPointerLeave, onDetach }: CardProps) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+  const drag = useRef<{ x: number; y: number; left: number; top: number; moved: boolean; pinned: boolean } | null>(null);
+
+  // Re-place the card whenever its content resizes (loading, tabs).
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+    setHeight(card.offsetHeight);
+    const observer = new ResizeObserver(() => setHeight(card.offsetHeight));
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, []);
+
+  const entry = ENTRIES.get(id);
   if (!entry) return null;
 
   const place = placeCard({
-    anchor: hover.rect,
+    anchor: rect,
     height,
     viewport,
     preferredWidth: CARD_WIDTH,
     expectedHeight: CARD_HEIGHT_ESTIMATE,
     gap: GAP,
   });
+  const size = { width: place.width, height };
+  const { left, top } = position ? clampPosition(position, size, viewport, GAP) : place;
+  const isPinned = position !== undefined;
+
+  const pin = (pos: { left: number; top: number }) => {
+    pinnedStore.pin({ key: cardKey, id, rect, left: pos.left, top: pos.top });
+    onDetach?.();
+  };
+  const togglePin = () => (isPinned ? pinnedStore.unpin(cardKey) : pin({ left, top }));
+
+  const onHandleDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0 || (e.target as Element).closest('button')) return;
+    e.preventDefault(); // no text selection while dragging
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId); // keep receiving moves outside the header
+    } catch {
+      // Inactive pointer (e.g. a synthetic event); dragging still works while over the header.
+    }
+    drag.current = { x: e.clientX, y: e.clientY, left, top, moved: false, pinned: isPinned };
+  };
+  const onHandleMove = (e: React.PointerEvent<HTMLElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    d.moved = true;
+    const pos = clampPosition({ left: d.left + dx, top: d.top + dy }, size, viewport, GAP);
+    // Dragging a hover card pins it, so it stays where it is dropped.
+    if (!d.pinned) {
+      d.pinned = true;
+      pin(pos);
+    } else {
+      pinnedStore.move(cardKey, pos.left, pos.top);
+    }
+  };
+  const onHandleUp = (e: React.PointerEvent<HTMLElement>) => {
+    drag.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
+
   const style: React.CSSProperties = {
-    left: place.left,
-    top: place.top,
+    left,
+    top,
     width: place.width,
     maxHeight: place.maxHeight,
     // Hidden until measured, so the first frame never shows the card in the wrong place.
@@ -75,10 +171,36 @@ export function HoverCard({ onPointerEnter, onPointerLeave }: Props) {
   };
 
   return (
-    <div ref={cardRef} className="card" style={style} onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
-      <header className="brand">
+    <div
+      ref={cardRef}
+      className={`card${isPinned ? ' pinned' : ''}`}
+      data-isp-card={isPinned ? 'pinned' : 'hover'}
+      style={style}
+      onPointerEnter={isPinned ? undefined : onPointerEnter}
+      onPointerLeave={isPinned ? undefined : onPointerLeave}
+    >
+      <header
+        className="brand"
+        onPointerDown={onHandleDown}
+        onPointerMove={onHandleMove}
+        onPointerUp={onHandleUp}
+        onPointerCancel={onHandleUp}
+        title="Drag to move. Moving the card pins it."
+      >
+        <span className="grip" aria-hidden="true">
+          <Icon name="grip" size={16} />
+        </span>
         <span className="star">★</span> Informed Stock Purchases
         <span className="kind">{entry.kind === 'term' ? 'Term' : 'Company'}</span>
+        <button
+          className={`pin-button${isPinned ? ' on' : ''}`}
+          aria-pressed={isPinned}
+          aria-label={isPinned ? 'Unpin and close' : 'Pin this card'}
+          title={isPinned ? 'Unpin and close' : 'Pin this card'}
+          onClick={togglePin}
+        >
+          <Icon name="pin" size={15} />
+        </button>
       </header>
       <div className="body">
         {entry.kind === 'term' ? (
@@ -200,7 +322,7 @@ const shortLabel = (label: string) => label.replace(/\s*\(.*\)$/, '');
 
 // ---------- Company ----------
 
-type Tab = 'overview' | 'why';
+type Tab = 'overview' | 'controversies';
 
 function CompanyBody({ ticker, label }: { ticker: string; label: string }) {
   const [result, setResult] = useState<LookupResult | null>(null);
@@ -229,12 +351,12 @@ function CompanyBody({ ticker, label }: { ticker: string; label: string }) {
   return (
     <>
       {result ? <CompanyHeader ticker={ticker} name={info?.name ?? label} info={info} /> : <HeaderSkeleton />}
-      <div className="company-tabs" role="tablist">
+      <div className="tabs" role="tablist">
         <TabButton tab="overview" active={tab} onSelect={setTab}>Overview</TabButton>
-        <TabButton tab="why" active={tab} onSelect={setTab}>Why it moved</TabButton>
+        <TabButton tab="controversies" active={tab} onSelect={setTab}>Controversies</TabButton>
       </div>
-      {tab === 'overview' && <OverviewTab result={result} news={news} onOpenNews={() => setTab('why')} />}
-      {tab === 'why' && <WhyTab ticker={ticker} result={news} />}
+      {tab === 'overview' && <OverviewTab result={result} news={news} onOpenNews={() => setTab('controversies')} />}
+      {tab === 'controversies' && <ControversiesTab ticker={ticker} result={news} />}
     </>
   );
 }
@@ -246,7 +368,7 @@ function TabButton({ tab, active, onSelect, children }: {
   children: React.ReactNode;
 }) {
   return (
-    <button role="tab" aria-selected={tab === active} className={tab === active ? 'active' : ''} onClick={() => onSelect(tab)}>
+    <button role="tab" aria-selected={tab === active} className={`tab${tab === active ? ' on' : ''}`} onClick={() => onSelect(tab)}>
       {children}
     </button>
   );
@@ -254,13 +376,13 @@ function TabButton({ tab, active, onSelect, children }: {
 
 function CompanyHeader({ ticker, name, info }: { ticker: string; name: string; info: CompanyInfo | null }) {
   const quote = info?.quote;
-  const direction = !quote || quote.change === 0 ? 'flat' : quote.change > 0 ? 'up' : 'down';
+  const dir = moveDirection(quote?.changePercent);
   return (
-    <div className="company-header">
+    <div className="company">
       <Logo url={info?.logoUrl} name={name} />
       <div className="company-heading">
-        <div className="title">{name}</div>
-        <div className="muted small">
+        <div className="name">{name}</div>
+        <div className="sub">
           {ticker}
           {info?.exchange && ` · ${info.exchange}`}
           {info?.industry && ` · ${info.industry}`}
@@ -268,11 +390,10 @@ function CompanyHeader({ ticker, name, info }: { ticker: string; name: string; i
         {quote && (
           <div className="quote">
             <span className="price">{formatUsd(quote.price)}</span>
-            <span className={`change ${direction}`}>
-              {direction === 'up' ? '▲' : direction === 'down' ? '▼' : '■'} {formatSigned(quote.change)} (
-              {formatSigned(quote.changePercent)}%)
+            <span className={`chg ${dir}`}>
+              {dir === 'up' ? '▲' : dir === 'down' ? '▼' : '■'} {formatSigned(quote.change)} ({formatSigned(quote.changePercent)}%)
             </span>
-            <span className="muted small">today</span>
+            <span className="note">today</span>
           </div>
         )}
       </div>
@@ -300,9 +421,9 @@ function OverviewTab({ result, news, onOpenNews }: {
   if (!result.ok) return <p className="error">{result.error}</p>;
   const info = result.data;
   return (
-    <div className="overview">
+    <>
       <p>{info.summary}</p>
-      <NewsTeaser news={news} onOpen={onOpenNews} />
+      <MovingTeaser news={news} onOpen={onOpenNews} />
       {(info.marketCapUsd || info.website) && (
         <dl className="facts">
           {info.marketCapUsd && (
@@ -321,34 +442,35 @@ function OverviewTab({ result, news, onOpenNews }: {
           )}
         </dl>
       )}
-      <div className="muted small">
+      <div className="note">
         Description: {info.source}
         {info.quote || info.logoUrl ? ' · Market data: Finnhub' : ''}
       </div>
-    </div>
+    </>
   );
 }
 
-// ---------- Why it moved ----------
-
-const ESTIMATE_NOTE = 'AI estimate, not fact. Prices move for many reasons, and this may be wrong.';
+// ---------- Controversies (why the price moved) ----------
 
 function moveDirection(change?: number): 'up' | 'down' | 'flat' {
   if (change === undefined || Math.abs(change) < 0.05) return 'flat';
   return change > 0 ? 'up' : 'down';
 }
 
-function MoveIcon({ change, size = 16 }: { change?: number; size?: number }) {
+function MoveIcon({ change, size = 15 }: { change?: number; size?: number }) {
   const dir = moveDirection(change);
   return <Icon name={dir === 'up' ? 'trend' : dir === 'down' ? 'trend-down' : 'flat'} size={size} />;
 }
 
 /** "Why it's moving" on the Overview tab. Hidden when there is no news (the AI is not called then). */
-function NewsTeaser({ news, onOpen }: { news: NewsResult | null; onOpen: () => void }) {
+function MovingTeaser({ news, onOpen }: { news: NewsResult | null; onOpen: () => void }) {
   if (!news) {
     return (
-      <div className="teaser" aria-busy="true">
-        <div className="teaser-label muted small">Why it’s moving · analyzing…</div>
+      <div className="moving move-flat" aria-busy="true">
+        <div className="moving-head">
+          <span className="label">Why it’s moving</span>
+          <span className="note">Analyzing…</span>
+        </div>
         <div className="skeleton line" style={{ width: '90%' }} />
         <div className="skeleton line" style={{ width: '60%', marginBottom: 0 }} />
       </div>
@@ -357,85 +479,86 @@ function NewsTeaser({ news, onOpen }: { news: NewsResult | null; onOpen: () => v
   if (!news.ok || !news.data.insight) return null;
   const { insight, price } = news.data;
   return (
-    <button className={`teaser move-${moveDirection(price.changePercentToday)}`} onClick={onOpen}>
-      <span className="teaser-label small">
+    <button className={`moving move-${moveDirection(price.changePercentToday)}`} onClick={onOpen}>
+      <span className="moving-head">
         <MoveIcon change={price.changePercentToday} />
-        Why it’s moving
-        <span className="estimate-tag">{insight.aiGenerated ? 'AI estimate' : 'Facts only'}</span>
+        <span className="label">Why it’s moving</span>
+        <span className="note">{insight.aiGenerated ? 'AI estimate' : 'Facts only'}</span>
       </span>
-      <span className="teaser-text">{insight.headline}</span>
-      <span className="teaser-more small">See the news behind it →</span>
+      <span className="moving-text">{insight.headline}</span>
+      <span className="more">See the news behind it →</span>
     </button>
   );
 }
 
-function WhyTab({ ticker, result }: { ticker: string; result: NewsResult | null }) {
+function ControversiesTab({ ticker, result }: { ticker: string; result: NewsResult | null }) {
   if (!result) {
     return (
       <div className="why" aria-busy="true">
-        <div className="muted small">Analyzing recent news and price moves…</div>
-        <div className="insight">
-          <div className="skeleton line" style={{ width: '40%' }} />
-          <LinesSkeleton lines={3} />
+        <div className="insight move-flat">
+          <div className="skeleton line" style={{ width: '45%' }} />
+          <div className="skeleton line" style={{ width: '95%', height: 16 }} />
+          <div className="skeleton line" style={{ width: '70%', height: 16 }} />
         </div>
+        <div className="note">Analyzing recent news and price moves…</div>
         <ThemeSkeleton />
         <ThemeSkeleton />
       </div>
     );
   }
   if (!result.ok) return <p className="error">{result.error}</p>;
-  return <WhyView ticker={ticker} digest={result.data} />;
+  return <ControversiesView ticker={ticker} digest={result.data} />;
 }
 
-function WhyView({ ticker, digest }: { ticker: string; digest: NewsDigest }) {
+function ControversiesView({ ticker, digest }: { ticker: string; digest: NewsDigest }) {
   const { insight, themes, articles, price } = digest;
 
   if (!insight) {
     return (
       <div className="why">
         <PriceMoves price={price} />
-        <p className="muted">No news about this company in the last 14 days.</p>
+        <p className="note">No news about this company in the last 14 days.</p>
       </div>
     );
   }
 
-  const shownInThemes = new Set(themes.flatMap((t) => t.sources.map((a) => a.url)));
   return (
     <div className="why">
-      <div className="estimate-banner small">
-        <Icon name="alert" size={14} />
-        <span>{insight.aiGenerated ? ESTIMATE_NOTE : 'AI analysis is unavailable right now. Showing facts only.'}</span>
-      </div>
-
       <InsightBlock insight={insight} price={price} />
 
-      {themes.length > 0 && <div className="section-label small">News ranked by likely link to the move</div>}
-      {themes.map((theme, i) => (
-        <ThemeCard key={i} theme={theme} />
-      ))}
+      {themes.length > 0 && (
+        <div className="themes">
+          {themes.map((theme, i) => (
+            <ThemeItem key={i} theme={theme} rank={i + 1} />
+          ))}
+        </div>
+      )}
 
       {themes.length === 0 && articles.length > 0 && (
-        <>
-          <div className="section-label small">Latest headlines</div>
-          {articles.slice(0, 3).map((a, i) => (
-            <ArticleTile key={i} article={a} />
-          ))}
-        </>
+        <div className="themes">
+          <div className="theme-plain">
+            <span className="label">Latest headlines</span>
+            {articles.slice(0, 3).map((a, i) => (
+              <ArticleTile key={i} article={a} />
+            ))}
+          </div>
+        </div>
       )}
 
-      {articles.length > 0 && (
-        <details className="all-headlines">
-          <summary>All {articles.length} headlines</summary>
-          {articles.map((a, i) => (
-            <ArticleRow key={i} article={a} dim={!shownInThemes.has(a.url)} />
-          ))}
-        </details>
-      )}
-
-      <div className="muted small ai-note">
-        Analyzed {formatDateTime(digest.generatedAt)}
-        {price.changePercentToday !== undefined && `, when ${ticker} was ${formatSigned(price.changePercentToday)}% today`}.
-        News via Finnhub.
+      <div className="foot">
+        {articles.length > 0 && (
+          <details className="all-headlines">
+            <summary>All {articles.length} headlines</summary>
+            {articles.map((a, i) => (
+              <ArticleRow key={i} article={a} />
+            ))}
+          </details>
+        )}
+        <span className="note">
+          Analyzed {formatDateTime(digest.generatedAt)}
+          {price.changePercentToday !== undefined && `, when ${ticker} was ${formatSigned(price.changePercentToday)}% today`}
+          {' · '}News via Finnhub
+        </span>
       </div>
     </div>
   );
@@ -449,12 +572,11 @@ function PriceMoves({ price }: { price: PriceContext }) {
   ];
   if (items.every(([, v]) => v === undefined)) return null;
   return (
-    <div className="price-moves">
+    <div className="moves">
       {items.map(([label, value]) =>
         value === undefined ? null : (
-          <span key={label} className={`move-pill move-${moveDirection(value)}`}>
-            <MoveIcon change={value} size={13} />
-            <span className="muted">{label}</span> {formatSigned(value)}%
+          <span key={label}>
+            {label} <b className={moveDirection(value)}>{formatSigned(value)}%</b>
           </span>
         ),
       )}
@@ -464,14 +586,19 @@ function PriceMoves({ price }: { price: PriceContext }) {
 
 function InsightBlock({ insight, price }: { insight: MoveInsight; price: PriceContext }) {
   return (
-    <div className={`insight move-${moveDirection(price.changePercentToday)}`}>
-      <PriceMoves price={price} />
-      <div className="insight-headline">{insight.headline}</div>
-      <div className="insight-perspective">
-        <span className="insight-label small">A way to look at it</span>
-        {insight.perspective}
+    <>
+      <div className={`insight move-${moveDirection(price.changePercentToday)}`}>
+        <PriceMoves price={price} />
+        <div className="headline">{insight.headline}</div>
       </div>
-    </div>
+      <div className="lens">
+        <span className="label">A way to look at it</span>
+        <p>{insight.perspective}</p>
+        <span className="note">
+          {insight.aiGenerated ? 'AI estimate · may be wrong' : 'AI analysis unavailable right now · facts only'}
+        </span>
+      </div>
+    </>
   );
 }
 
@@ -481,89 +608,88 @@ const LINK_LABEL: Record<PriceLink, string> = {
   unlikely: 'Probably not linked',
 };
 const IMPACT_LEVEL: Record<Impact, number> = { low: 1, medium: 2, high: 3 };
-const SENTIMENT: Record<Sentiment, { label: string; position: number }> = {
-  very_negative: { label: 'Very negative', position: 0 },
-  negative: { label: 'Negative', position: 1 },
-  neutral: { label: 'Neutral', position: 2 },
-  positive: { label: 'Positive', position: 3 },
-  very_positive: { label: 'Very positive', position: 4 },
+const SENTIMENT: Record<Sentiment, { label: string; position: number; tone: 'neg' | 'neu' | 'pos' }> = {
+  very_negative: { label: 'Very negative', position: 0, tone: 'neg' },
+  negative: { label: 'Negative', position: 1, tone: 'neg' },
+  neutral: { label: 'Neutral', position: 2, tone: 'neu' },
+  positive: { label: 'Positive', position: 3, tone: 'pos' },
+  very_positive: { label: 'Very positive', position: 4, tone: 'pos' },
 };
 
-function ThemeCard({ theme }: { theme: NewsTheme }) {
+function ThemeItem({ theme, rank }: { theme: NewsTheme; rank: number }) {
   const [lead, ...rest] = theme.sources;
   const sentiment = SENTIMENT[theme.sentiment];
   return (
-    <div className={`theme-card link-${theme.priceLink}`}>
-      <div className="theme-meta">
-        <span className="link-chip small">{LINK_LABEL[theme.priceLink]}</span>
-        {theme.controversy && <span className="controversy-chip small">Controversy</span>}
-      </div>
-      <div className="theme-title">{theme.title}</div>
-      <div className="gauges" aria-label={`Estimated: ${sentiment.label}, ${theme.impact} impact`}>
-        <div className="gauge">
-          <span className="gauge-label small">Tone</span>
-          <span className="sentiment-scale" aria-hidden="true">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <span key={i} className={`dot dot-${i}${i === sentiment.position ? ' on' : ''}`} />
-            ))}
-          </span>
-          <span className={`gauge-value small tone-${sentiment.position}`}>{sentiment.label}</span>
+    <div className={`theme${theme.priceLink === 'likely' && rank === 1 ? ' top' : ''}`}>
+      <span className="num">{rank}</span>
+      <div className="theme-main">
+        <div className="theme-title">{theme.title}</div>
+        <div className="meta">
+          <span className={`link ${theme.priceLink}`}>{LINK_LABEL[theme.priceLink]}</span>
+          {theme.controversy && <span className="tag">Controversy</span>}
         </div>
-        <div className="gauge">
-          <span className="gauge-label small">Impact</span>
-          <span className="impact-meter" aria-hidden="true">
-            {[1, 2, 3].map((n) => (
-              <span key={n} className={n <= IMPACT_LEVEL[theme.impact] ? 'on' : ''} />
-            ))}
+        <div className="gauges" aria-label={`Estimated tone: ${sentiment.label}. Estimated impact: ${theme.impact}.`}>
+          <span className="gauge">
+            <span className="g-label">Tone</span>
+            <span className="scale" aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <i key={i} className={`s${i}${i === sentiment.position ? ' on' : ''}`} />
+              ))}
+            </span>
+            <span className={`g-val tone-${sentiment.tone}`}>{sentiment.label}</span>
           </span>
-          <span className="gauge-value small">{capitalize(theme.impact)}</span>
+          <span className="gauge">
+            <span className="g-label">Impact</span>
+            <span className="bars" aria-hidden="true">
+              {[1, 2, 3].map((n) => (
+                <i key={n} className={n <= IMPACT_LEVEL[theme.impact] ? 'on' : ''} />
+              ))}
+            </span>
+            <span className="g-val">{capitalize(theme.impact)}</span>
+          </span>
         </div>
+        <p className="summary">{theme.summary}</p>
+        {theme.whyItMatters && <p className="why-matters">{theme.whyItMatters}</p>}
+        {lead && <ArticleTile article={lead} />}
+        {rest.length > 0 && (
+          <details className="more-articles">
+            <summary>
+              +{rest.length} more {rest.length === 1 ? 'article' : 'articles'}
+            </summary>
+            {rest.map((a, i) => (
+              <ArticleRow key={i} article={a} />
+            ))}
+          </details>
+        )}
       </div>
-      <p className="theme-summary">{theme.summary}</p>
-      {theme.whyItMatters && (
-        <p className="why-matters small">
-          <b>Why it may matter:</b> {theme.whyItMatters}
-        </p>
-      )}
-      {lead && <ArticleTile article={lead} />}
-      {rest.length > 0 && (
-        <details className="more-articles">
-          <summary className="small">
-            +{rest.length} more {rest.length === 1 ? 'article' : 'articles'}
-          </summary>
-          {rest.map((a, i) => (
-            <ArticleRow key={i} article={a} />
-          ))}
-        </details>
-      )}
     </div>
   );
 }
 
-/** A news article as a tile: header image, title, source and date, and the first lines of its summary. */
+/** A news article: header image (or the publisher's logo), title, publisher, date, and the first line of its summary. */
 function ArticleTile({ article }: { article: NewsArticle }) {
   return (
-    <a className="article-tile" href={article.url} target="_blank" rel="noopener noreferrer">
-      <ArticleImage article={article} className="tile-image" />
-      <span className="tile-text">
-        <span className="tile-title">{article.title}</span>
-        <span className="tile-source small">
+    <a className="article" href={article.url} target="_blank" rel="noopener noreferrer">
+      <ArticleImage article={article} className="thumb" />
+      <span className="article-text">
+        <span className="article-title">{article.title}</span>
+        {article.summary && <span className="article-summary">{article.summary}</span>}
+        <span className="note">
           {publisherName(article)} · {formatDate(article.publishedAt)}
         </span>
-        {article.summary && <span className="tile-summary small">{article.summary}</span>}
       </span>
     </a>
   );
 }
 
 /** A compact article row with a small thumbnail. */
-function ArticleRow({ article, dim = false }: { article: NewsArticle; dim?: boolean }) {
+function ArticleRow({ article }: { article: NewsArticle }) {
   return (
-    <a className={`article-row${dim ? ' dim' : ''}`} href={article.url} target="_blank" rel="noopener noreferrer">
-      <ArticleImage article={article} className="row-image" />
-      <span className="row-text">
+    <a className="article-row" href={article.url} target="_blank" rel="noopener noreferrer">
+      <ArticleImage article={article} className="row-thumb" />
+      <span className="article-text">
         <span className="row-title">{article.title}</span>
-        <span className="small muted">
+        <span className="note">
           {publisherName(article)} · {formatDate(article.publishedAt)}
         </span>
       </span>
@@ -621,7 +747,7 @@ const publisherName = (article: NewsArticle) => article.siteName ?? article.sour
 
 function HeaderSkeleton() {
   return (
-    <div className="company-header" aria-busy="true">
+    <div className="company" aria-busy="true">
       <div className="logo skeleton" />
       <div className="company-heading">
         <div className="skeleton line" style={{ width: '60%', height: 14 }} />
@@ -644,14 +770,17 @@ function LinesSkeleton({ lines }: { lines: number }) {
 
 function ThemeSkeleton() {
   return (
-    <div className="theme-card">
-      <div className="skeleton line" style={{ width: '35%' }} />
-      <div className="skeleton line" style={{ width: '60%', height: 14 }} />
-      <LinesSkeleton lines={2} />
-      <div className="tile-skeleton">
-        <div className="skeleton tile-image" />
-        <div style={{ flex: 1 }}>
-          <LinesSkeleton lines={3} />
+    <div className="theme">
+      <span className="num skeleton" style={{ width: 14, height: 16 }} />
+      <div className="theme-main">
+        <div className="skeleton line" style={{ width: '60%', height: 15 }} />
+        <div className="skeleton line" style={{ width: '40%' }} />
+        <LinesSkeleton lines={2} />
+        <div className="article">
+          <div className="thumb skeleton" />
+          <div style={{ flex: 1 }}>
+            <LinesSkeleton lines={2} />
+          </div>
         </div>
       </div>
     </div>
