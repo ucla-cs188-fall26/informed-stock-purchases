@@ -7,3 +7,6 @@ dist/
 !.env.example
 .DS_Store
 CLAUDE.local.md
+
+# Demo JSON database (backend/src/db.ts)
+backend/.data/

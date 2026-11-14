@@ -1,6 +1,7 @@
 import { createScanner, HIGHLIGHT_NAME } from '../entrypoints/content/scanner';
 import { createHoverController } from '../entrypoints/content/hover';
 import { hoverStore } from '../entrypoints/content/hoverStore';
+import { ENTRIES, TERM_DETAILS } from '../lib/dictionary';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 function assert(value: unknown, message: string) {
@@ -9,6 +10,18 @@ function assert(value: unknown, message: string) {
 
 async function run() {
   const passed: string[] = [];
+  for (const [id, detail] of Object.entries(TERM_DETAILS)) {
+    assert(ENTRIES.get(id)?.kind === 'term', `TERM_DETAILS has an unknown term id: ${id}`);
+    for (const related of detail.related ?? []) {
+      assert(related !== id && ENTRIES.get(related)?.kind === 'term', `Term ${id} has an unknown related id: ${related}`);
+    }
+  }
+  for (const [id, entry] of ENTRIES) {
+    if (entry.kind !== 'term') continue;
+    const d = TERM_DETAILS[id];
+    assert(d && (d.formula || d.range || d.flow || d.compare), `Term ${id} has no diagram`);
+  }
+  passed.push('Term details reference existing terms; every term has a diagram');
   document.body.innerHTML = `
     <p id="article" style="width:90px;overflow-wrap:anywhere;font:20px/2 monospace">Apple and Microsoft</p>
     <pre>Apple</pre><code>Apple</code><div contenteditable="true">Apple</div>

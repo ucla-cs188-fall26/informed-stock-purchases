@@ -22,9 +22,9 @@ app.use('*', cors({ origin: (origin) => (origin?.startsWith('chrome-extension://
 app.get('/health', (c) => c.json({ ok: true }));
 
 // The backend is called only for companies the user hovers, and results are cached per ticker.
-const profileCache = new TtlCache<FinnhubProfile>();
-const quoteCache = new TtlCache<FinnhubQuote>();
-const newsCache = new TtlCache<NewsDigest>();
+const profileCache = new TtlCache<FinnhubProfile>('profiles');
+const quoteCache = new TtlCache<FinnhubQuote>('quotes');
+const newsCache = new TtlCache<NewsDigest>('news');
 const PROFILE_TTL = 12 * HOUR;
 const QUOTE_TTL = 5 * MINUTE;
 const NEWS_TTL = 12 * HOUR;

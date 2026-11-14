@@ -1,8 +1,11 @@
 import { COMPANIES } from '@isp/shared';
-import { TERMS } from './terms';
+import { TERMS, type TermCategory } from './terms';
+
+export { TERM_CATEGORIES, type TermCategory } from './terms';
+export { TERM_DETAILS, type TermDetail } from './termDetails';
 
 export type Entry =
-  | { kind: 'term'; id: string; label: string; definition: string }
+  | { kind: 'term'; id: string; label: string; definition: string; category: TermCategory }
   | { kind: 'company'; id: string; label: string; ticker: string };
 
 interface Surface {
@@ -18,7 +21,7 @@ export const ENTRIES = new Map<string, Entry>();
 const surfaces: Surface[] = [];
 
 for (const t of TERMS) {
-  ENTRIES.set(t.id, { kind: 'term', id: t.id, label: t.label, definition: t.definition });
+  ENTRIES.set(t.id, { kind: 'term', id: t.id, label: t.label, definition: t.definition, category: t.category });
   for (const form of t.aliases) surfaces.push({ form, entryId: t.id, caseSensitive: isAcronym(form) });
 }
 for (const c of COMPANIES) {

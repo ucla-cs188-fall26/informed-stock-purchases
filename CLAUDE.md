@@ -40,9 +40,11 @@ npm workspaces monorepo:
 - `backend/`: Hono API server (`src/app.ts` defines the routes, `src/index.ts` runs it on Node). Keys go in `backend/.env` (see `.env.example`).
   - `src/finnhub.ts`: company profile, quote, and news from Finnhub (free plan: 60 calls/minute, personal use only).
   - `src/newsDigest.ts`: summarizes news with Claude Haiku 5.5 (thinking off, short output, capped input). Links always come from Finnhub, never from the model.
-  - `src/cache.ts`: in-memory cache (12 hours for news and profiles, 5 minutes for quotes). It resets when the server restarts.
-  - Company descriptions are still hand-written placeholders in `src/data/companySummaries.ts`.
-- The backend is called only for the company the user hovers. News and the AI summary load only when the Controversies tab is opened.
+  - `src/cache.ts`: cache per ticker (12 hours for news and profiles, 5 minutes for quotes), stored through `src/db.ts`.
+  - `src/db.ts`: demo-only JSON file database at `backend/.data/db.json` (gitignored). Delete the file to clear the cache.
+  - Company descriptions are hand-written in `src/data/companySummaries.ts`.
+- The backend is called only for the company the user hovers. Company data and the news summary both load when its card opens.
+- Term cards: categories live in `lib/dictionary/terms.ts`; a diagram (formula, flow, comparison, or rough range) plus related terms for every term in `lib/dictionary/termDetails.ts`. Category icons are inline SVG (`entrypoints/content/Icon.tsx`); do not use emoji in the UI.
 - `shared/`: types for API responses and extension messages. Change these first when changing an API contract.
 
 ## Commands

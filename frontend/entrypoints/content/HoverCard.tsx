@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { CompanyInfo, LookupResult, NewsArticle, NewsDigest, NewsResult } from '@isp/shared';
-import { ENTRIES } from '@/lib/dictionary';
+import { ENTRIES, TERM_CATEGORIES, TERM_DETAILS, type TermDetail } from '@/lib/dictionary';
 import { lookupCompany, lookupNews } from '@/lib/messaging';
+import { Icon } from './Icon';
 import { useHover } from './hoverStore';
 
-const CARD_WIDTH = 340;
-const CARD_HEIGHT_ESTIMATE = 360;
+const CARD_WIDTH = 440;
+const CARD_HEIGHT_ESTIMATE = 440;
 const GAP = 8;
 const MAX_SOURCE_LINKS = 3;
 
@@ -35,10 +36,7 @@ export function HoverCard({ onPointerEnter, onPointerLeave }: Props) {
       </header>
       <div className="body">
         {entry.kind === 'term' ? (
-          <>
-            <div className="title">{entry.label}</div>
-            <p>{entry.definition}</p>
-          </>
+          <TermBody id={entry.id} />
         ) : (
           <CompanyBody ticker={entry.ticker} label={entry.label} />
         )}
@@ -48,21 +46,133 @@ export function HoverCard({ onPointerEnter, onPointerLeave }: Props) {
   );
 }
 
+// ---------- Term ----------
+
+/** Shows a term. Related-term links switch the card to that term, with a Back link to return. */
+function TermBody({ id }: { id: string }) {
+  const [history, setHistory] = useState<string[]>([id]);
+  useEffect(() => setHistory([id]), [id]);
+
+  const currentId = history[history.length - 1];
+  const entry = ENTRIES.get(currentId);
+  if (entry?.kind !== 'term') return null;
+  const category = TERM_CATEGORIES[entry.category];
+  const detail = TERM_DETAILS[currentId] ?? {};
+
+  return (
+    <div className="term" style={{ '--accent': category.color } as React.CSSProperties}>
+      <div className="term-top">
+        <span className="category">
+          <Icon name={category.icon} /> {category.label}
+        </span>
+        {history.length > 1 && (
+          <button className="link-button small" onClick={() => setHistory((h) => h.slice(0, -1))}>
+            ← Back
+          </button>
+        )}
+      </div>
+      <div className="title">{entry.label}</div>
+      <p>{entry.definition}</p>
+      {detail.formula && (
+        <div className="formula">
+          <span className="formula-name">{detail.formula.name}</span>
+          <span className="formula-eq">=</span>
+          <span>{detail.formula.expression}</span>
+        </div>
+      )}
+      {detail.flow && <FlowDiagram steps={detail.flow} />}
+      {detail.compare && <CompareDiagram pair={detail.compare} />}
+      {detail.range && <RangeGuide range={detail.range} />}
+      {detail.related && detail.related.length > 0 && (
+        <div className="related">
+          <span className="muted small">Related</span>
+          {detail.related.map((relatedId) => {
+            const related = ENTRIES.get(relatedId);
+            if (!related) return null;
+            return (
+              <button key={relatedId} className="chip" onClick={() => setHistory((h) => [...h, relatedId])}>
+                {shortLabel(related.label)}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FlowDiagram({ steps }: { steps: string[] }) {
+  return (
+    <ol className="flow">
+      {steps.map((step, i) => (
+        <li key={i}>
+          <span className="flow-num">{i + 1}</span>
+          <span>{step}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function CompareDiagram({ pair }: { pair: NonNullable<TermDetail['compare']> }) {
+  return (
+    <div className="compare">
+      {pair.map((side, i) => (
+        <div key={i} className={`compare-side side-${i}`}>
+          <div className="compare-title">{side.title}</div>
+          <div className="compare-text">{side.text}</div>
+        </div>
+      ))}
+      <span className="compare-vs" aria-hidden="true">vs</span>
+    </div>
+  );
+}
+
+function RangeGuide({ range }: { range: NonNullable<TermDetail['range']> }) {
+  return (
+    <div className="range">
+      <div className="muted small">Rough guide · normal levels vary by industry</div>
+      <div className="range-bar" aria-hidden="true">
+        <span className="segment low" />
+        <span className="segment typical">{range.typical}</span>
+        <span className="segment high" />
+      </div>
+      <div className="range-ends small">
+        <span>
+          <b>Low:</b> {range.low}
+        </span>
+        <span>
+          <b>High:</b> {range.high}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** "P/E ratio (price-to-earnings)" becomes "P/E ratio". */
+const shortLabel = (label: string) => label.replace(/\s*\(.*\)$/, '');
+
 // ---------- Company ----------
 
 type Tab = 'overview' | 'controversies';
 
 function CompanyBody({ ticker, label }: { ticker: string; label: string }) {
   const [result, setResult] = useState<LookupResult | null>(null);
+  const [news, setNews] = useState<NewsResult | null>(null);
   const [tab, setTab] = useState<Tab>('overview');
 
+  // Both requests start when the card opens for this company, so news is ready sooner.
   useEffect(() => {
     let cancelled = false;
     setResult(null);
+    setNews(null);
     setTab('overview');
     lookupCompany(ticker)
       .then((r) => !cancelled && setResult(r))
       .catch(() => !cancelled && setResult({ ok: false, error: 'Could not load company data' }));
+    lookupNews(ticker)
+      .then((r) => !cancelled && setNews(r))
+      .catch(() => !cancelled && setNews({ ok: false, error: 'Could not load news' }));
     return () => {
       cancelled = true;
     };
@@ -77,9 +187,8 @@ function CompanyBody({ ticker, label }: { ticker: string; label: string }) {
         <TabButton tab="overview" active={tab} onSelect={setTab}>Overview</TabButton>
         <TabButton tab="controversies" active={tab} onSelect={setTab}>Controversies</TabButton>
       </div>
-      {tab === 'overview' && <OverviewTab result={result} />}
-      {/* Mounted only when opened, so news and the AI summary are fetched only on demand. */}
-      {tab === 'controversies' && <NewsTab ticker={ticker} />}
+      {tab === 'overview' && <OverviewTab result={result} news={news} onOpenNews={() => setTab('controversies')} />}
+      {tab === 'controversies' && <NewsTab result={news} />}
     </>
   );
 }
@@ -136,13 +245,18 @@ function Logo({ url, name }: { url?: string; name: string }) {
   return <img className="logo" src={url} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
 }
 
-function OverviewTab({ result }: { result: LookupResult | null }) {
+function OverviewTab({ result, news, onOpenNews }: {
+  result: LookupResult | null;
+  news: NewsResult | null;
+  onOpenNews: () => void;
+}) {
   if (!result) return <LinesSkeleton lines={4} />;
   if (!result.ok) return <p className="error">{result.error}</p>;
   const info = result.data;
   return (
     <div className="overview">
       <p>{info.summary}</p>
+      <NewsTeaser news={news} onOpen={onOpenNews} />
       {(info.marketCapUsd || info.website) && (
         <dl className="facts">
           {info.marketCapUsd && (
@@ -171,20 +285,33 @@ function OverviewTab({ result }: { result: LookupResult | null }) {
 
 // ---------- News ----------
 
-function NewsTab({ ticker }: { ticker: string }) {
-  const [result, setResult] = useState<NewsResult | null>(null);
+/** One line on the Overview tab that points to the news tab. Hidden when there is nothing to show. */
+function NewsTeaser({ news, onOpen }: { news: NewsResult | null; onOpen: () => void }) {
+  if (!news) {
+    return (
+      <div className="teaser" aria-busy="true">
+        <div className="skeleton line" style={{ width: '70%', margin: 0 }} />
+      </div>
+    );
+  }
+  if (!news.ok || news.data.mode === 'none') return null;
+  const { mode, themes } = news.data;
+  const text =
+    mode === 'controversies'
+      ? `${themes.length} ${themes.length === 1 ? 'controversy' : 'controversies'} in recent news`
+      : themes[0]
+        ? `Latest: ${themes[0].title}`
+        : 'See recent headlines';
+  return (
+    <button className={`teaser ${mode === 'controversies' ? 'warn' : ''}`} onClick={onOpen}>
+      <Icon name={mode === 'controversies' ? 'alert' : 'news'} size={16} />
+      <span className="teaser-text">{text}</span>
+      <span aria-hidden="true">→</span>
+    </button>
+  );
+}
 
-  useEffect(() => {
-    let cancelled = false;
-    setResult(null);
-    lookupNews(ticker)
-      .then((r) => !cancelled && setResult(r))
-      .catch(() => !cancelled && setResult({ ok: false, error: 'Could not load news' }));
-    return () => {
-      cancelled = true;
-    };
-  }, [ticker]);
-
+function NewsTab({ result }: { result: NewsResult | null }) {
   if (!result) {
     return (
       <div className="news" aria-busy="true">
