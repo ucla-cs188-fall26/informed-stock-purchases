@@ -2,6 +2,7 @@
 
 /* ---------- Tokens ---------- */
 .card {
+  color-scheme: light;
   --card: #ffffff;
   --ink: #1f2328;
   --muted: #59636e;
@@ -23,6 +24,7 @@
   --tag-bg: #ffebe9;
   --skeleton-a: #eceef1; --skeleton-b: #f6f7f9;
 }
+/* Temporarily disabled to keep light mode. Restore this block to re-enable dark mode.
 @media (prefers-color-scheme: dark) {
   .card {
     --card: #171b21;
@@ -46,6 +48,7 @@
     --skeleton-a: #232930; --skeleton-b: #2c333b;
   }
 }
+*/
 
 /* ---------- Card frame ---------- */
 .card {
@@ -406,6 +409,8 @@ button.moving:hover { border-color: var(--move); }
   font-size: 10px;
   font-weight: 700;
 }
+/* Temporarily disabled to keep light mode. Restore this block to re-enable dark mode.
 @media (prefers-color-scheme: dark) {
   .category, .formula-name, .compare-title { color: color-mix(in srgb, var(--accent) 55%, white); }
 }
+*/
