@@ -9,7 +9,9 @@
   --faint: #8b949e;
   --line: #e4e7eb;
   --soft: #f5f6f8;
-  --brand: #e5a800;
+  --brand: #14243d;
+  --brand-accent: #e9b949;
+  --brand-soft: #f8f6f0;
   --up: #1a7f37;
   --down: #cf222e;
   --link: #0b62c4;
@@ -61,7 +63,7 @@
   background: var(--card);
   color: var(--ink);
   border: 1px solid var(--line);
-  border-top: 3px solid var(--brand);
+  border-top: 3px solid var(--brand-accent);
   border-radius: 10px;
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.14);
   font: 15px/1.55 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -85,7 +87,19 @@
 }
 .brand:active { cursor: grabbing; }
 .grip { display: flex; color: var(--muted); }
-.star { color: var(--brand); }
+.brand-logo {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.brand-name {
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
 .kind { margin-left: auto; color: var(--faint); }
 .pin-button {
   display: flex;

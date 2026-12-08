@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BACKEND_URL } from '@/lib/config';
 import { DEMO_RECORDED_AT, DEMO_TICKERS } from '@/lib/demo';
 import { isDemoMode, setDemoMode } from '@/lib/settings';
+import logo from '../../assets/logo.png';
 
 const recordedOn = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(new Date(DEMO_RECORDED_AT));
 
@@ -22,8 +23,27 @@ export function App() {
   };
 
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: 24, maxWidth: 560, lineHeight: 1.5 }}>
-      <h1 style={{ fontSize: 20 }}>Informed Stock Purchases</h1>
+    <main style={{
+      fontFamily: 'system-ui, sans-serif',
+      padding: 24,
+      maxWidth: 560,
+      lineHeight: 1.5,
+      color: '#14243d',
+    }}>
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+      }}>
+        <img
+          src={logo}
+          alt="StockLens logo"
+          style={{ width: 40, height: 40, objectFit: 'contain' }}
+        />
+        <h1 style={{ fontSize: 24, color: '#14243d', margin: 0 }}>
+          StockLens
+        </h1>
+      </div>
 
       <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 16 }}>
         <input

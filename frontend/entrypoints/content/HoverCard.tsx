@@ -17,6 +17,7 @@ import { lookupCompany, lookupNews } from '@/lib/messaging';
 import { Icon } from './Icon';
 import { pinnedStore, useHover, usePinned, type HoverState } from './hoverStore';
 import { clampPosition, placeCard } from './placement';
+import logo from '../../assets/logo.png';
 
 const CARD_WIDTH = 440;
 /** Used only to choose above or below; the real height is measured. */
@@ -190,7 +191,8 @@ function Card({ cardKey, id, rect, viewport, position, onPointerEnter, onPointer
         <span className="grip" aria-hidden="true">
           <Icon name="grip" size={16} />
         </span>
-        <span className="star">★</span> Informed Stock Purchases
+        <img className="brand-logo" src={logo} alt="" />
+        <span className="brand-name">StockLens</span>
         <span className="kind">{entry.kind === 'term' ? 'Term' : 'Company'}</span>
         <button
           className={`pin-button${isPinned ? ' on' : ''}`}
