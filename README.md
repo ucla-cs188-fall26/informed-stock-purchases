@@ -5,10 +5,6 @@
 <h1 align="center">StockLens</h1>
 
 <p align="center">
-  <strong>See the bigger picture.</strong>
-</p>
-
-<p align="center">
   A Chrome extension that explains investing terms and companies when you hover over them on any web page.
 </p>
 
