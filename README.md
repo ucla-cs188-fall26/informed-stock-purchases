@@ -1,6 +1,16 @@
-# Informed Stock Purchases
+<p align="center">
+  <img src="frontend/assets/logo.png" alt="StockLens Logo" width="128" />
+</p>
 
-A Chrome extension that explains investing terms and companies when you hover over them on any web page.
+<h1 align="center">StockLens</h1>
+
+<p align="center">
+  <strong>See the bigger picture.</strong>
+</p>
+
+<p align="center">
+  A Chrome extension that explains investing terms and companies when you hover over them on any web page.
+</p>
 
 The extension has two modes:
 
@@ -16,7 +26,7 @@ Requirements: [Node.js](https://nodejs.org) 20 or later and Google Chrome 140 or
 1. Get the code and install dependencies:
 
    ```sh
-   git clone <repository URL>
+   git clone https://github.com/ucla-cs188-fall26/informed-stock-purchases.git
    cd informed-stock-purchases
    npm install
    ```
