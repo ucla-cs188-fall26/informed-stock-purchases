@@ -251,6 +251,38 @@ button.moving:hover { border-color: var(--move); }
 .bars i:nth-child(2) { height: 10px; }
 .bars i:nth-child(3) { height: 14px; }
 .bars i.on { background: var(--impact); }
+/* ---------- Parallel prototypes ---------- */
+.prototype-selector { display: flex; align-items: center; gap: 6px; }
+.prototype-button {
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.prototype-button:hover { background: var(--soft); }
+.prototype-button.on { background: var(--likely-bg); color: var(--likely-fg); font-weight: 600; }
+
+/* Prototype B: circular gauges. */
+.circular-gauges { display: flex; justify-content: space-around; gap: 16px; padding: 4px 0; }
+.circular-gauge { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; }
+.circular-gauge svg { display: block; width: 100%; max-width: 120px; }
+
+/* Prototype C: plain-language explanations. */
+.text-gauges { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
+.text-gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--soft);
+  font-size: 12px;
+}
+.text-gauge > span:last-child { color: var(--muted); }
 .summary { font-size: 14px; line-height: 1.55; }
 .why-matters { font-size: 12.5px; line-height: 1.5; color: var(--muted); }
 

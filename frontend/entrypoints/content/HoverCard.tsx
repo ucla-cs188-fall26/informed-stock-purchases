@@ -323,6 +323,7 @@ const shortLabel = (label: string) => label.replace(/\s*\(.*\)$/, '');
 // ---------- Company ----------
 
 type Tab = 'overview' | 'controversies';
+type Prototype = 'original' | 'circular' | 'text';
 
 function CompanyBody({ ticker, label }: { ticker: string; label: string }) {
   const [result, setResult] = useState<LookupResult | null>(null);
@@ -513,6 +514,7 @@ function ControversiesTab({ ticker, result }: { ticker: string; result: NewsResu
 
 function ControversiesView({ ticker, digest }: { ticker: string; digest: NewsDigest }) {
   const { insight, themes, articles, price } = digest;
+  const [prototype, setPrototype] = useState<Prototype>('original');
 
   if (!insight) {
     return (
@@ -528,11 +530,26 @@ function ControversiesView({ ticker, digest }: { ticker: string; digest: NewsDig
       <InsightBlock insight={insight} price={price} />
 
       {themes.length > 0 && (
-        <div className="themes">
-          {themes.map((theme, i) => (
-            <ThemeItem key={i} theme={theme} rank={i + 1} />
-          ))}
-        </div>
+        <>
+          <div className="prototype-selector">
+            <span className="label">Prototype</span>
+            {(['original', 'circular', 'text'] as const).map((version, i) => (
+              <button
+                key={version}
+                className={`prototype-button${prototype === version ? ' on' : ''}`}
+                aria-pressed={prototype === version}
+                onClick={() => setPrototype(version)}
+              >
+                {['A', 'B', 'C'][i]}
+              </button>
+            ))}
+          </div>
+          <div className="themes">
+            {themes.map((theme, i) => (
+              <ThemeItem key={i} theme={theme} rank={i + 1} prototype={prototype} />
+            ))}
+          </div>
+        </>
       )}
 
       {themes.length === 0 && articles.length > 0 && (
@@ -618,9 +635,145 @@ const SENTIMENT: Record<Sentiment, { label: string; position: number; tone: 'neg
   very_positive: { label: 'Very positive', position: 4, tone: 'pos' },
 };
 
-function ThemeItem({ theme, rank }: { theme: NewsTheme; rank: number }) {
-  const [lead, ...rest] = theme.sources;
+// Prototype A: original segmented indicators.
+function OriginalGauges({ theme }: { theme: NewsTheme }) {
   const sentiment = SENTIMENT[theme.sentiment];
+
+  return (
+    <div className="gauges" aria-label={`Estimated tone: ${sentiment.label}. Estimated impact: ${theme.impact}.`}>
+      <span className="gauge">
+        <span className="g-label">Tone</span>
+        <span className="scale" aria-hidden="true">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <i key={i} className={`s${i}${i === sentiment.position ? ' on' : ''}`} />
+          ))}
+        </span>
+        <span className={`g-val tone-${sentiment.tone}`}>{sentiment.label}</span>
+      </span>
+      <span className="gauge">
+        <span className="g-label">Impact</span>
+        <span className="bars" aria-hidden="true">
+          {[1, 2, 3].map((n) => (
+            <i key={n} className={n <= IMPACT_LEVEL[theme.impact] ? 'on' : ''} />
+          ))}
+        </span>
+        <span className="g-val">{capitalize(theme.impact)}</span>
+      </span>
+    </div>
+  );
+}
+
+// Prototype B: circular gauges.
+function CircularGauge({ label, value, position, colors }: {
+  label: string;
+  value: string;
+  position: number;
+  colors: string[];
+}) {
+  const angle = Math.PI + (position + 0.5) * Math.PI / colors.length;
+
+  return (
+    <div className="circular-gauge">
+      <span className="g-label">{label}</span>
+      <svg viewBox="0 0 120 70" aria-hidden="true">
+        {colors.map((color, i) => {
+          const start = Math.PI + i * Math.PI / colors.length;
+          const end = Math.PI + (i + 1) * Math.PI / colors.length;
+
+          const x1 = 60 + 48 * Math.cos(start);
+          const y1 = 60 + 48 * Math.sin(start);
+          const x2 = 60 + 48 * Math.cos(end);
+          const y2 = 60 + 48 * Math.sin(end);
+
+          return (
+            <path
+              key={i}
+              d={`M ${x1} ${y1} A 48 48 0 0 1 ${x2} ${y2}`}
+              stroke={color}
+              strokeWidth={9}
+              fill="none"
+            />
+          );
+        })}
+        <line
+          x1={60}
+          y1={60}
+          x2={60 + 40 * Math.cos(angle)}
+          y2={60 + 40 * Math.sin(angle)}
+          stroke="currentColor"
+          strokeWidth={2.5}
+          strokeLinecap="round"
+        />
+        <circle cx={60} cy={60} r={4} fill="currentColor" />
+      </svg>
+      <span className="g-val">{value}</span>
+    </div>
+  );
+}
+
+function CircularGauges({ theme }: { theme: NewsTheme }) {
+  const sentiment = SENTIMENT[theme.sentiment];
+
+  return (
+    <div className="circular-gauges" aria-label={`Estimated tone: ${sentiment.label}. Estimated impact: ${theme.impact}.`}>
+      <CircularGauge
+        label="Tone"
+        value={sentiment.label}
+        position={sentiment.position}
+        colors={['var(--t0)', 'var(--t1)', 'var(--t2)', 'var(--t3)', 'var(--t4)']}
+      />
+      <CircularGauge
+        label="Impact"
+        value={capitalize(theme.impact)}
+        position={IMPACT_LEVEL[theme.impact] - 1}
+        colors={['var(--impact-off)', '#e6b38c', 'var(--impact)']}
+      />
+    </div>
+  );
+}
+
+// Prototype C: plain-language explanations.
+const TONE_DESCRIPTION: Record<Sentiment, string> = {
+  very_negative: 'The news describes very unfavorable developments for the company.',
+  negative: 'The news describes unfavorable developments for the company.',
+  neutral: 'The news is neither clearly favorable nor unfavorable.',
+  positive: 'The news describes favorable developments for the company.',
+  very_positive: 'The news describes very favorable developments for the company.',
+};
+
+const IMPACT_DESCRIPTION: Record<Impact, string> = {
+  low: 'The news may have limited significance for the business or investors.',
+  medium: 'The news could meaningfully affect the business or investor perception.',
+  high: 'The news could have major consequences for the business or investor perception.',
+};
+
+function TextGauges({ theme }: { theme: NewsTheme }) {
+  const sentiment = SENTIMENT[theme.sentiment];
+
+  return (
+    <div className="text-gauges">
+      <div className="text-gauge">
+        <span className={`g-val tone-${sentiment.tone}`}>
+          {sentiment.label} tone
+        </span>
+        <span>{TONE_DESCRIPTION[theme.sentiment]}</span>
+      </div>
+      <div className="text-gauge">
+        <span className="g-val">
+          {capitalize(theme.impact)} potential impact
+        </span>
+        <span>{IMPACT_DESCRIPTION[theme.impact]}</span>
+      </div>
+    </div>
+  );
+}
+
+function ThemeItem({ theme, rank, prototype }: {
+  theme: NewsTheme;
+  rank: number;
+  prototype: Prototype;
+}) {
+  const [lead, ...rest] = theme.sources;
   return (
     <div className={`theme${theme.priceLink === 'likely' && rank === 1 ? ' top' : ''}`}>
       <span className="num">{rank}</span>
@@ -630,26 +783,9 @@ function ThemeItem({ theme, rank }: { theme: NewsTheme; rank: number }) {
           <span className={`link ${theme.priceLink}`}>{LINK_LABEL[theme.priceLink]}</span>
           {theme.controversy && <span className="tag">Controversy</span>}
         </div>
-        <div className="gauges" aria-label={`Estimated tone: ${sentiment.label}. Estimated impact: ${theme.impact}.`}>
-          <span className="gauge">
-            <span className="g-label">Tone</span>
-            <span className="scale" aria-hidden="true">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <i key={i} className={`s${i}${i === sentiment.position ? ' on' : ''}`} />
-              ))}
-            </span>
-            <span className={`g-val tone-${sentiment.tone}`}>{sentiment.label}</span>
-          </span>
-          <span className="gauge">
-            <span className="g-label">Impact</span>
-            <span className="bars" aria-hidden="true">
-              {[1, 2, 3].map((n) => (
-                <i key={n} className={n <= IMPACT_LEVEL[theme.impact] ? 'on' : ''} />
-              ))}
-            </span>
-            <span className="g-val">{capitalize(theme.impact)}</span>
-          </span>
-        </div>
+        {prototype === 'original' && <OriginalGauges theme={theme} />}
+        {prototype === 'circular' && <CircularGauges theme={theme} />}
+        {prototype === 'text' && <TextGauges theme={theme} />}
         <p className="summary">{theme.summary}</p>
         {theme.whyItMatters && <p className="why-matters">{theme.whyItMatters}</p>}
         {lead && <ArticleTile article={lead} />}
