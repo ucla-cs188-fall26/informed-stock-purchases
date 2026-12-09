@@ -620,6 +620,32 @@ const SENTIMENT: Record<Sentiment, { label: string; position: number; tone: 'neg
   very_positive: { label: 'Very positive', position: 4, tone: 'pos' },
 };
 
+function GaugeTooltip({ label, description }: {
+  label: string;
+  description: string;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <span className="gauge-tooltip">
+      <button
+        type="button"
+        className="tooltip-icon"
+        aria-label={`Explain ${label}`}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        i
+      </button>
+      {open && (
+        <span className="tooltip-content">
+          {description}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function ThemeItem({ theme, rank }: { theme: NewsTheme; rank: number }) {
   const [lead, ...rest] = theme.sources;
   const sentiment = SENTIMENT[theme.sentiment];
@@ -634,7 +660,13 @@ function ThemeItem({ theme, rank }: { theme: NewsTheme; rank: number }) {
         </div>
         <div className="gauges" aria-label={`Estimated tone: ${sentiment.label}. Estimated impact: ${theme.impact}.`}>
           <span className="gauge">
-            <span className="g-label">Tone</span>
+            <span className="g-label">
+              Tone
+              <GaugeTooltip
+                label="tone"
+                description="How favorable or unfavorable the news is for the company's business."
+              />
+            </span>
             <span className="scale" aria-hidden="true">
               {[0, 1, 2, 3, 4].map((i) => (
                 <i key={i} className={`s${i}${i === sentiment.position ? ' on' : ''}`} />
@@ -643,7 +675,13 @@ function ThemeItem({ theme, rank }: { theme: NewsTheme; rank: number }) {
             <span className={`g-val tone-${sentiment.tone}`}>{sentiment.label}</span>
           </span>
           <span className="gauge">
-            <span className="g-label">Impact</span>
+            <span className="g-label">
+              Impact
+              <GaugeTooltip
+                label="impact"
+                description="How significant the news could be for the company's business or investor perception. This does not predict stock price movement."
+              />
+            </span>
             <span className="bars" aria-hidden="true">
               {[1, 2, 3].map((n) => (
                 <i key={n} className={n <= IMPACT_LEVEL[theme.impact] ? 'on' : ''} />
