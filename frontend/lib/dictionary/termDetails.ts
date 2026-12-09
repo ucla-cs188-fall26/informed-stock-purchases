@@ -9,12 +9,16 @@
  * Every term needs at least one of formula, range, flow, or compare (checked by the tests).
  * Ids are checked by the dictionary tests, so a typo fails `npm test -w frontend`.
  */
+import { VISUALS, type Visual } from './visuals';
+
 export interface TermDetail {
   formula?: { name: string; expression: string };
   range?: { typical: string; low: string; high: string };
   flow?: string[];
   compare?: [{ title: string; text: string }, { title: string; text: string }];
   related?: string[];
+  /** A more intuitive diagram (see visuals.ts). Merged in from visuals.ts at the bottom of this file. */
+  visual?: Visual;
 }
 
 export const TERM_DETAILS: Record<string, TermDetail> = {
@@ -223,3 +227,8 @@ export const TERM_DETAILS: Record<string, TermDetail> = {
   '10-k': { compare: [{"title": "10-K", "text": "Once a year; detailed and audited"}, {"title": "10-Q", "text": "Every quarter; shorter and not audited"}], related: ['10-q', 'sec', 'balance-sheet', 'income-statement'] },
   '10-q': { compare: [{"title": "10-Q", "text": "Every quarter; shorter and not audited"}, {"title": "10-K", "text": "Once a year; detailed and audited"}], related: ['10-k', 'earnings-report', 'sec'] },
 };
+
+for (const [id, visual] of Object.entries(VISUALS)) {
+  const detail = TERM_DETAILS[id];
+  if (detail) detail.visual = visual;
+}

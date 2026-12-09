@@ -15,6 +15,7 @@ import type {
 import { ENTRIES, TERM_CATEGORIES, TERM_DETAILS, type TermDetail } from '@/lib/dictionary';
 import { lookupCompany, lookupNews } from '@/lib/messaging';
 import { Icon } from './Icon';
+import { TermVisual } from './TermVisual';
 import { pinnedStore, useHover, usePinned, type HoverState } from './hoverStore';
 import { clampPosition, placeCard } from './placement';
 import logo from '../../assets/logo.png';
@@ -219,7 +220,7 @@ function Card({ cardKey, id, rect, viewport, position, onPointerEnter, onPointer
 // ---------- Term ----------
 
 /** Shows a term. Related-term links switch the card to that term, with a Back link to return. */
-function TermBody({ id }: { id: string }) {
+export function TermBody({ id }: { id: string }) {
   const [history, setHistory] = useState<string[]>([id]);
   useEffect(() => setHistory([id]), [id]);
 
@@ -250,9 +251,10 @@ function TermBody({ id }: { id: string }) {
           <span>{detail.formula.expression}</span>
         </div>
       )}
+      {detail.visual && <TermVisual visual={detail.visual} />}
       {detail.flow && <FlowDiagram steps={detail.flow} />}
       {detail.compare && <CompareDiagram pair={detail.compare} />}
-      {detail.range && <RangeGuide range={detail.range} />}
+      {detail.range && detail.visual?.kind !== 'scale' && <RangeGuide range={detail.range} />}
       {detail.related && detail.related.length > 0 && (
         <div className="related">
           <span className="muted small">Related</span>

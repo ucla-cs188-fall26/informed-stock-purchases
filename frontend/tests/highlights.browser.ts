@@ -2,6 +2,7 @@ import { createScanner, HIGHLIGHT_NAME } from '../entrypoints/content/scanner';
 import { createHoverController } from '../entrypoints/content/hover';
 import { hoverStore, MAX_PINNED, pinnedStore } from '../entrypoints/content/hoverStore';
 import { ENTRIES, TERM_DETAILS } from '../lib/dictionary';
+import { validateVisual } from '../lib/dictionary/visuals';
 import { clampPosition, placeCard, type Placement } from '../entrypoints/content/placement';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -13,6 +14,10 @@ async function run() {
   const passed: string[] = [];
   for (const [id, detail] of Object.entries(TERM_DETAILS)) {
     assert(ENTRIES.get(id)?.kind === 'term', `TERM_DETAILS has an unknown term id: ${id}`);
+    if (detail.visual) {
+      const problems = validateVisual(id, detail.visual);
+      assert(problems.length === 0, problems.join('; '));
+    }
     for (const related of detail.related ?? []) {
       assert(related !== id && ENTRIES.get(related)?.kind === 'term', `Term ${id} has an unknown related id: ${related}`);
     }
@@ -22,7 +27,7 @@ async function run() {
     const d = TERM_DETAILS[id];
     assert(d && (d.formula || d.range || d.flow || d.compare), `Term ${id} has no diagram`);
   }
-  passed.push('Term details reference existing terms; every term has a diagram');
+  passed.push('Term details reference existing terms; every term has a diagram; visuals are consistent');
 
   {
     const viewport = { width: 800, height: 600 };
