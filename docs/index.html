@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>StockLens | CS188 Project</title>
+  <meta name="description" content="StockLens: a Chrome extension that explains investing terms and companies as you read." />
+  <link rel="icon" href="images/logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ===================================================================
+       HOW TO EDIT
+       - Text in [square brackets] is placeholder text. Replace it.
+       - Each grey dashed box is an image placeholder. Put your file in
+         website/images/ and swap the <div class="placeholder">…</div> for
+         the <img> tag in the comment right above it.
+       - Copy a block (quote, card, goal, finding) to add more of them.
+       =================================================================== -->
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top">
+        <img src="images/logo.png" alt="" width="28" height="28" />
+        <span>StockLens</span>
+      </a>
+      <nav class="nav" aria-label="Sections">
+        <a href="#problem">Problem</a>
+        <a href="#research">Research</a>
+        <a href="#sketches">Sketches</a>
+        <a href="#prototypes">Prototypes</a>
+        <a href="#goals">Design goals</a>
+        <a href="#demo">Demo</a>
+        <a href="#testing">Testing</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+
+    <!-- HERO -->
+    <section class="hero">
+      <div class="wrap">
+        <p class="eyebrow">CS188 Project · Fall 2026</p>
+        <h1>StockLens</h1>
+        <p class="lede">A Chrome extension that explains investing terms and companies when you hover over them on any web page.</p>
+        <p class="team">[Kyle Tran] · [Neza Chow] · [Shogo Toiyama]</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#demo">Watch the demo</a>
+          <a class="btn" href="https://github.com/ucla-cs188-fall26/informed-stock-purchases">View on GitHub</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1. PROBLEM STATEMENT -->
+    <section id="problem" class="section">
+      <div class="wrap narrow">
+        <p class="section-num">01</p>
+        <h2>Problem statement</h2>
+        <p class="statement">Individual investors want to understand a company's background and financial health before they buy its stock. The information they need is scattered across many sources and is often written in complex, technical language.</p>
+        <p>Our users are interested in investing but find stock research convoluted. Many are beginners with limited financial literacy. Tools like Yahoo Finance, Fidelity, and Investopedia each cover part of the picture, but using them means leaving the page and piecing the information together yourself. StockLens brings it to wherever the user is already reading: hover over an unfamiliar term or a company name and get a short, plain explanation in place.</p>
+      </div>
+    </section>
+
+    <!-- 2. USER RESEARCH -->
+    <section id="research" class="section alt">
+      <div class="wrap">
+        <p class="section-num">02</p>
+        <h2>User research</h2>
+
+        <div class="facts">
+          <div class="fact">
+            <p class="fact-label">Who we talked to</p>
+            <p>5 people from beginner to active investor: students and recent graduates with a casual interest, someone with an account they don't manage themselves, and an experienced investor.</p>
+          </div>
+          <div class="fact">
+            <p class="fact-label">Methods</p>
+            <p>One-on-one interviews of at least 30 minutes, recorded, using the same protocol for every participant. We noted the key takeaways from each.</p>
+          </div>
+          <div class="fact">
+            <p class="fact-label">Key insight</p>
+            <p>Beginners can find the data, but they don't know what the terms mean or how the news connects to a company's stock performance.</p>
+          </div>
+        </div>
+
+        <h3>Quotes from User Research</h3>
+        <div class="quotes">
+          <div class="quote">
+            <p class="takeaway">"A company's values don't normally decide my purchases, but I would reconsider investing if it were involved in something extreme, like human rights violations."</p>
+            <p class="who">Luc, English major with a casual interest in investing</p>
+          </div>
+          <div class="quote">
+            <p class="takeaway">"I usually don't trust generative AI for information about stocks and companies, but I would be more open to it if its sources were transparent."</p>
+            <p class="who">Matthew, recent graduate working in sales</p>
+          </div>
+          <div class="quote">
+            <p class="takeaway">"I feel beginners often buy because someone says a company will grow. They can find the data, but don't know what the numbers or charts mean, and struggle to connect news to stock performance."</p>
+            <p class="who">Alvin, Statistics and Data Science student</p>
+          </div>
+          <div class="quote">
+            <p class="takeaway">"My investment account was set up by someone else and I haven't touched it. I feel a bit anxious relying on others without understanding it myself. I fear losing money in a downturn, so I'd rather have simple guidance instead of complex financial news."</p>
+            <p class="who">Rica, Linguistics and Computer Science student</p>
+          </div>
+          <div class="quote">
+            <p class="takeaway">"As a beginner, I bought a tech stock because experts recommended it, without looking at the industry or political risks. I'm trying to learn how news affects a business."</p>
+            <p class="who">Shinichiro, active investor</p>
+          </div>
+        </div>
+
+        <h3>Findings</h3>
+        <ul class="list">
+          <li><strong>Terminology is the first barrier.</strong> Beginners can find financial data but can't read it. This led to hover definitions with diagrams for investing terms.</li>
+          <li><strong>News is hard to connect to performance.</strong> Two interviewees named this directly. This led to the AI explanation of price moves and the tone and impact of each news story.</li>
+          <li><strong>Beginners follow others instead of researching.</strong> Three interviewees described buying, or holding, on someone else's word because they didn't know what to look for.</li>
+          <li><strong>Trust depends on transparent sources.</strong> Every news item in StockLens links to its original source, and AI estimates are labeled as estimates.</li>
+          <li><strong>Values matter at the extremes.</strong> Returns come first, but serious controversies can change a decision. This led to the Controversies tab.</li>
+        </ul>
+
+        <h3>Quotes from Prototype Testing</h3>
+        <div class="quotes">
+          <figure class="quote">
+            <blockquote>"It's pretty straightforward. I like that I can understand everything without having to read too much."</blockquote>
+            <figcaption>Luc, casual investor, on the horizontal indicators</figcaption>
+          </figure>
+          <figure class="quote">
+            <blockquote>"It's helpful, especially if you're new to investing, but I probably wouldn't want to read this every time I hover over a company."</blockquote>
+            <figcaption>Luc, casual investor, on the plain-language explanations</figcaption>
+          </figure>
+          <figure class="quote">
+            <blockquote>"I understand that negative means something bad happened, but does high impact mean the stock price is going to drop a lot?"</blockquote>
+            <figcaption>Kirsty, no investing experience, on the horizontal indicators</figcaption>
+          </figure>
+          <figure class="quote">
+            <blockquote>"I like this one because it actually explains what the words mean. I don't have to figure out what the graph is trying to tell me."</blockquote>
+            <figcaption>Kirsty, no investing experience, on the plain-language explanations</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. SKETCHES & STORYBOARDS -->
+    <section id="sketches" class="section">
+      <div class="wrap">
+        <p class="section-num">03</p>
+        <h2>Sketches &amp; storyboards</h2>
+
+        <h3>Sketches</h3>
+        <figure class="gallery-set">
+          <div class="gallery">
+            <img src="images/paper_prototype1.jpg" alt="[Describe the sketch]" />
+            <img src="images/paper_prototype3.jpg" alt="[Describe the sketch]" />
+            <img src="images/paper_prototype2.jpg" alt="[Describe the sketch]" />
+          </div>
+          <figcaption>Sketches of Paper Prototype</figcaption>
+        </figure>
+
+        <h3>Storyboards</h3>
+        <div class="gallery two">
+          <figure>
+            <img src="images/storyboard.jpg" alt="[Describe the storyboard]" />
+            <figcaption>Picture of storyboard from poster presentation, displaying user wanting to buy a stock and eventually successfully purchasing it.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. PARALLEL PROTOTYPES -->
+    <section id="prototypes" class="section alt">
+      <div class="wrap">
+        <p class="section-num">04</p>
+        <h2>Parallel prototypes</h2>
+        <p class="intro">We built three versions of how the Controversies tab shows the tone and potential impact of company news, each using the same news data. The question: which presentation helps investors with different levels of financial literacy understand it best?</p>
+
+        <div class="protos">
+          <!-- Move the "chosen" class and badge to whichever prototype you picked. -->
+          <article class="card chosen">
+            <span class="badge">Chosen</span>
+            <img src="images/prototype_a.png" alt="Prototype A: news items with a red-to-green tone scale and ascending impact bars" />
+            <h3>A: Horizontal indicators</h3>
+            <p>A color scale shows tone and ascending bars show potential impact. Built for compactness.</p>
+            <ul class="pros-cons">
+              <li class="pro">Quick to scan; the casual investor read it without hesitation</li>
+              <li class="con">The beginner was unsure what "high impact" meant</li>
+            </ul>
+          </article>
+
+          <article class="card">
+            <img src="images/prototype_b.png" alt="Prototype B: news items with speedometer-style gauges for tone and impact" />
+            <h3>B: Circular gauges</h3>
+            <p>Speedometer-style gauges show tone and impact, to test whether a more engaging visual is more intuitive.</p>
+            <ul class="pros-cons">
+              <li class="pro">Familiar and visually appealing</li>
+              <li class="con">No clearer than A, takes more space, and "impact" was still unclear</li>
+            </ul>
+          </article>
+
+          <article class="card">
+            <img src="images/prototype_c.png" alt="Prototype C: news items with short written explanations of tone and impact" />
+            <h3>C: Plain-language explanations</h3>
+            <p>Short written explanations of each classification replace the visual indicators.</p>
+            <ul class="pros-cons">
+              <li class="pro">The beginner correctly separated bad news from its significance</li>
+              <li class="con">Takes more space and can feel repetitive on every hover</li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="callout">
+          <h3>What we did and why</h3>
+          <p>We showed all three versions to two people: Luc, a casual investor, preferred A; Kirsty, who has never invested, preferred C. We built Prototype A into the final system because it is the most compact and interrupts browsing the least, then added optional explanatory tooltips to the tone and impact indicators to bring in what made C work for beginners. Comparing the versions challenged our assumption that visual indicators are inherently intuitive. B looked better but did not improve understanding, and C explained more but cost space. Building only one would have hidden how much financial literacy shapes what people understand.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. DESIGN GOALS -->
+    <section id="goals" class="section">
+      <div class="wrap narrow">
+        <p class="section-num">05</p>
+        <h2>Design goals</h2>
+        <p class="intro">Our goals come from the problem: scattered information, technical language, and users with very different levels of experience. Each goal below shows how the final system reflects it, and where it falls short.</p>
+
+        <!-- Status options: "met" (Met) or "partial" (Partly met). -->
+        <div class="goal">
+          <div class="goal-head">
+            <h3>Keep users in their browsing flow</h3>
+            <span class="status met">Met</span>
+          </div>
+          <p><span class="label">How the system reflects it</span>Terms and company names are highlighted on the page the user is already reading, and hovering shows a card in place, so there is no need to open a new tab. We chose the most compact news design (Prototype A) for the same reason.</p>
+        </div>
+
+        <div class="goal">
+          <div class="goal-head">
+            <h3>Bring scattered information into one place</h3>
+            <span class="status met">Met</span>
+          </div>
+          <p><span class="label">How the system reflects it</span>A company card combines its background, stock performance, an AI-generated explanation of recent price movements, and recent news with tone and impact. Every news item links back to its source. Users can pin up to three cards and compare companies side by side.</p>
+        </div>
+
+        <div class="goal">
+          <div class="goal-head">
+            <h3>Work for every level of financial literacy</h3>
+            <span class="status met">Met</span>
+          </div>
+          <p><span class="label">How the system reflects it</span>Term cards give a plain-language definition with a diagram and related terms. News indicators stay compact for experienced users, with optional tooltips that explain tone and impact for beginners.</p>
+        </div>
+
+        <div class="goal">
+          <div class="goal-head">
+            <h3>Be usable without instructions</h3>
+            <span class="status partial">Partly met</span>
+          </div>
+          <p><span class="label">How the system reflects it</span>Hovering a highlighted word is the only interaction needed for the core features, and most walkthrough participants found the information and its sources on their own.</p>
+          <p><span class="label">What could be better</span>None of the four walkthrough participants discovered pinning on their own, and several expected to click highlights rather than hover them, or did not notice the highlights came from the extension. A short first-run guide and a more visible pin control would help.</p>
+        </div>
+
+        <div class="goal">
+          <div class="goal-head">
+            <h3>Inform without giving advice</h3>
+            <span class="status partial">Partly met</span>
+          </div>
+          <p><span class="label">How the system reflects it</span>StockLens never tells users to buy, sell, or hold. AI estimates of why a price moved are labeled as estimates, and every card carries a "not investment advice" disclaimer, so the decision stays with the user.</p>
+          <p><span class="label">What could be better</span>A first-time investor still wanted help deciding whether to buy. Beginners may need more support interpreting what they read, such as neutral questions to consider, without crossing into advice.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. DEMO VIDEO -->
+    <section id="demo" class="section alt">
+      <div class="wrap">
+        <p class="section-num">06</p>
+        <h2>Demo</h2>
+        <p class="intro">A walkthrough of our two core scenarios: a beginner hovering over unfamiliar financial terms to understand them in place, and a casual investor researching Apple and Tesla, reading the news in the Controversies tab, and pinning both cards to compare them side by side.</p>
+        <div class="video">
+          <video src="images/informed-stock-purchases.mov" controls preload="metadata"></video>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. USABILITY TESTING -->
+    <section id="testing" class="section">
+      <div class="wrap">
+        <p class="section-num">07</p>
+        <h2>Usability testing</h2>
+        <p class="intro">We ran cognitive walkthroughs with four potential users (Andrew, Quentin, Matthew, and Melvin). Without instructions unless they got stuck, each tried to: find whether a stock is trending up or down, find the reason, find the sources, compare two stocks from similar industries, and make a decision on the stock.</p>
+
+        <div class="split">
+          <div>
+            <h3>What we found</h3>
+            <ol class="findings">
+              <li>
+                <strong>Pinning to compare was hard to discover</strong>
+                <p>All 4 participants struggled to pin cards to compare stocks, and some needed guidance. Two said the pin icon was too small to see.</p>
+              </li>
+              <li>
+                <strong>Hover was not the expected interaction</strong>
+                <p>2 participants expected to click highlighted words instead of hovering, and 1 did not realize the highlights came from the extension at all.</p>
+              </li>
+              <li>
+                <strong>Managing open cards was confusing</strong>
+                <p>1 participant found closing and managing multiple cards unintuitive.</p>
+              </li>
+              <li>
+                <strong>Beginners wanted a verdict</strong>
+                <p>1 participant wanted guidance on whether to buy the stock. Sources were found easily; one participant did not know some sources but still trusted them.</p>
+              </li>
+            </ol>
+          </div>
+          <div>
+            <h3>What we would change next</h3>
+            <ol class="findings next">
+              <li>
+                <strong>Make pinning more visible</strong>
+                <p>A larger, labeled pin control so comparing companies does not depend on spotting a small icon. Addresses finding 1.</p>
+              </li>
+              <li>
+                <strong>Add a first-run guide</strong>
+                <p>A short tutorial showing that highlights respond to hover and how pinning works. Addresses findings 1 and 2.</p>
+              </li>
+              <li>
+                <strong>Simplify card management</strong>
+                <p>Clearer ways to close and organize pinned cards. Addresses finding 3.</p>
+              </li>
+              <li>
+                <strong>Support beginners in interpreting results</strong>
+                <p>More help for first-time investors to make sense of the information, with clear wording that it is not advice and could be wrong. Addresses finding 4.</p>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p><strong>StockLens</strong> · CS188 · Fall 2026</p>
+      <p class="muted">For informational purposes only. Not investment advice.</p>
+    </div>
+  </footer>
+
+</body>
+</html>
