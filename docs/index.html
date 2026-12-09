@@ -47,7 +47,7 @@
         <p class="lede">A Chrome extension that explains investing terms and companies when you hover over them on any web page.</p>
         <p class="team">[Kyle Tran] · [Neza Chow] · [Shogo Toiyama]</p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="#demo">Watch the demo</a>
+          <button id="pv-open" type="button" class="btn btn-primary">Watch intro video</button>
           <a class="btn" href="https://github.com/ucla-cs188-fall26/informed-stock-purchases">View on GitHub</a>
         </div>
       </div>
@@ -148,11 +148,9 @@
         <h3>Sketches</h3>
         <figure class="gallery-set">
           <div class="gallery">
-            <img src="images/paper_prototype1.jpg" alt="[Describe the sketch]" />
-            <img src="images/paper_prototype3.jpg" alt="[Describe the sketch]" />
-            <img src="images/paper_prototype2.jpg" alt="[Describe the sketch]" />
+            <img src="images/paper_prototype.jpeg" alt="Sketch of the product" />
           </div>
-          <figcaption>Sketches of Paper Prototype</figcaption>
+          <figcaption>Sketch of the product</figcaption>
         </figure>
 
         <h3>Storyboards</h3>
@@ -339,6 +337,53 @@
       <p class="muted">For informational purposes only. Not investment advice.</p>
     </div>
   </footer>
+
+  <div id="pv-overlay" class="pv-overlay" role="dialog" aria-modal="true" aria-label="StockLens introduction video">
+    <button id="pv-close" class="pv-close" type="button" aria-label="Close video">&times;</button>
+    <video
+      id="pv-video"
+      class="pv-video"
+      src="images/stocklens-pv.mp4"
+      poster="images/stocklens-pv-poster.jpg"
+      controls
+      playsinline
+      preload="metadata"
+    ></video>
+  </div>
+
+  <script>
+    (() => {
+      const overlay = document.getElementById('pv-overlay');
+      const openBtn = document.getElementById('pv-open');
+      const closeBtn = document.getElementById('pv-close');
+      const video = document.getElementById('pv-video');
+      if (!overlay || !closeBtn || !video) return;
+
+      const open = () => {
+        overlay.classList.remove('is-hidden');
+        document.body.classList.add('pv-open');
+        video.play().catch(() => {});
+      };
+
+      const close = () => {
+        video.pause();
+        overlay.classList.add('is-hidden');
+        document.body.classList.remove('pv-open');
+      };
+
+      document.body.classList.add('pv-open');
+      if (openBtn) openBtn.addEventListener('click', open);
+      closeBtn.addEventListener('click', close);
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) close();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !overlay.classList.contains('is-hidden')) {
+          close();
+        }
+      });
+    })();
+  </script>
 
 </body>
 </html>
